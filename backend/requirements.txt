@@ -3,6 +3,7 @@ uvicorn
 sqlalchemy
 psycopg2-binary
 psycopg[binary]
+email-validator
 python-dotenv
 python-multipart
 pwdlib[argon2]
