@@ -1,0 +1,579 @@
+
+/* =========================================
+   MY STUDENTS - THEME VARIABLES
+========================================= */
+
+.my-students-page {
+    --ms-text: var(--teacher-text, #202938);
+    --ms-muted: #8993a4;
+    --ms-surface: #ffffff;
+    --ms-page-bg: transparent;
+    --ms-border: #e8edf4;
+    --ms-input-bg: #ffffff;
+    --ms-table-head: #f7f9fc;
+    --ms-row-hover: #f5f8fd;
+    --ms-row-border: #edf0f5;
+    --ms-accent-bg: #edf3ff;
+    --ms-accent: #4776d0;
+    --ms-error-bg: #fff0f0;
+    --ms-error-text: #c03939;
+    --ms-shadow: 0 3px 12px rgba(0, 0, 0, 0.025);
+
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    padding: 4px;
+    color: var(--ms-text);
+    background: var(--ms-page-bg);
+    min-width: 0;
+}
+
+/* =========================================
+   DARK MODE
+   Supports common theme class conventions
+========================================= */
+
+:is(
+    .dark,
+    .dark-mode,
+    [data-theme="dark"],
+    [data-bs-theme="dark"]
+) .my-students-page,
+.my-students-page:is(
+    .dark,
+    .dark-mode,
+    [data-theme="dark"],
+    [data-bs-theme="dark"]
+) {
+    --ms-text: #e5eaf2;
+    --ms-muted: #9aa8bb;
+    --ms-surface: #172234;
+    --ms-border: #2c3b50;
+    --ms-input-bg: #111d2e;
+    --ms-table-head: #202d40;
+    --ms-row-hover: #223148;
+    --ms-row-border: #2b394d;
+    --ms-accent-bg: #263b5d;
+    --ms-accent: #91baff;
+    --ms-error-bg: #43252d;
+    --ms-error-text: #ffaaaa;
+    --ms-shadow: 0 3px 12px rgba(0, 0, 0, 0.15);
+
+    color-scheme: dark;
+}
+
+/* =========================================
+   PAGE HEADER
+========================================= */
+
+.my-students-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+}
+
+.my-students-header h2 {
+    font-size: 24px;
+    margin: 0 0 7px;
+    font-weight: 700;
+    color: var(--ms-text);
+}
+
+.my-students-header p {
+    margin: 0;
+    color: var(--ms-muted);
+    font-size: 14px;
+}
+
+.my-students-refresh {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 16px;
+    border: 1px solid var(--ms-border);
+    border-radius: 9px;
+    background: var(--ms-surface);
+    color: var(--ms-text);
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 600;
+    transition: all 0.2s ease;
+}
+
+.my-students-refresh:hover:not(:disabled) {
+    border-color: var(--ms-accent);
+    color: var(--ms-accent);
+    transform: translateY(-1px);
+}
+
+.my-students-refresh:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.refresh-spinning {
+    animation: student-spin 1s linear infinite;
+}
+
+@keyframes student-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* =========================================
+   STATISTICS
+========================================= */
+
+.my-students-stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+}
+
+.my-students-stat-card {
+    display: flex;
+    align-items: center;
+    gap: 17px;
+    background: var(--ms-surface);
+    padding: 22px;
+    border-radius: 13px;
+    border: 1px solid var(--ms-border);
+    box-shadow: var(--ms-shadow);
+    transition: border-color 0.2s ease;
+}
+
+.my-students-stat-card:hover {
+    border-color: var(--ms-accent);
+}
+
+.my-students-stat-icon {
+    width: 49px;
+    height: 49px;
+    flex-shrink: 0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    border-radius: 12px;
+    background: var(--ms-accent-bg);
+    color: var(--ms-accent);
+}
+
+.my-students-stat-card span {
+    color: var(--ms-muted);
+    font-size: 13px;
+}
+
+.my-students-stat-card h3 {
+    margin: 5px 0 0;
+    font-size: 25px;
+    color: var(--ms-text);
+}
+
+/* =========================================
+   STUDENT DIRECTORY PANEL
+========================================= */
+
+.my-students-panel {
+    background: var(--ms-surface);
+    border: 1px solid var(--ms-border);
+    border-radius: 13px;
+    padding: 22px;
+    box-shadow: var(--ms-shadow);
+    min-width: 0;
+}
+
+.my-students-panel-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+}
+
+.my-students-panel-heading h3 {
+    margin: 0 0 6px;
+    font-size: 17px;
+    color: var(--ms-text);
+}
+
+.my-students-panel-heading span {
+    color: var(--ms-muted);
+    font-size: 12px;
+}
+
+/* =========================================
+   SEARCH AND FILTER
+========================================= */
+
+.my-students-controls {
+    display: flex;
+    gap: 13px;
+    margin-bottom: 20px;
+}
+
+.my-students-search {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border: 1px solid var(--ms-border);
+    border-radius: 9px;
+    padding: 0 13px;
+    color: var(--ms-muted);
+    background: var(--ms-input-bg);
+    min-width: 0;
+    transition: border-color 0.2s ease;
+}
+
+.my-students-search:focus-within {
+    border-color: var(--ms-accent);
+    box-shadow: 0 0 0 3px rgba(71, 118, 208, 0.12);
+}
+
+.my-students-search input {
+    width: 100%;
+    height: 43px;
+    border: none;
+    outline: none;
+    font-size: 13px;
+    background: transparent;
+    color: var(--ms-text);
+}
+
+.my-students-search input::placeholder {
+    color: var(--ms-muted);
+    opacity: 0.8;
+}
+
+.my-students-controls select {
+    min-width: 170px;
+    padding: 0 12px;
+    border: 1px solid var(--ms-border);
+    border-radius: 9px;
+    background: var(--ms-input-bg);
+    color: var(--ms-text);
+    outline: none;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.my-students-controls select:focus {
+    border-color: var(--ms-accent);
+    box-shadow: 0 0 0 3px rgba(71, 118, 208, 0.12);
+}
+
+.my-students-controls select option {
+    background: var(--ms-surface);
+    color: var(--ms-text);
+}
+
+/* =========================================
+   STUDENT TABLE
+========================================= */
+
+.my-students-table-wrapper {
+    width: 100%;
+    overflow-x: auto;
+    border-radius: 9px;
+}
+
+.my-students-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+    white-space: nowrap;
+}
+
+.my-students-table th {
+    padding: 14px 13px;
+    font-size: 12px;
+    color: var(--ms-muted);
+    font-weight: 600;
+    background: var(--ms-table-head);
+    border-bottom: 1px solid var(--ms-border);
+}
+
+.my-students-table td {
+    padding: 14px 13px;
+    border-bottom: 1px solid var(--ms-row-border);
+    font-size: 13px;
+    color: var(--ms-text);
+}
+
+.my-students-table tbody tr {
+    background: var(--ms-surface);
+    transition: background 0.2s ease;
+}
+
+.my-students-table tbody tr:hover {
+    background: var(--ms-row-hover);
+}
+
+.my-students-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+/* =========================================
+   STUDENT NAME AND AVATAR
+========================================= */
+
+.my-student-name {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.my-student-name strong {
+    color: var(--ms-text);
+    font-size: 13px;
+}
+
+.my-student-avatar {
+    width: 34px;
+    height: 34px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background: var(--ms-accent-bg);
+    color: var(--ms-accent);
+    font-weight: 700;
+}
+
+/* =========================================
+   STUDENT CONTACT
+========================================= */
+
+.my-student-contact {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    color: var(--ms-muted);
+}
+
+/* =========================================
+   COURSE BADGE
+========================================= */
+
+.my-student-course {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 9px;
+    border-radius: 6px;
+    background: var(--ms-accent-bg);
+    color: var(--ms-accent);
+    font-size: 12px;
+}
+
+/* =========================================
+   EMPTY STATE
+========================================= */
+
+.my-students-empty {
+    text-align: center !important;
+    padding: 45px 15px !important;
+    color: var(--ms-muted) !important;
+}
+
+.my-students-empty svg {
+    display: block;
+    margin: 0 auto 10px;
+}
+
+.my-students-empty strong,
+.my-students-empty span {
+    display: block;
+    margin-top: 6px;
+    color: var(--ms-muted);
+}
+
+.my-students-empty strong {
+    color: var(--ms-text);
+}
+
+/* =========================================
+   ERROR MESSAGE
+========================================= */
+
+.my-students-error {
+    padding: 12px 15px;
+    background: var(--ms-error-bg);
+    color: var(--ms-error-text);
+    border: 1px solid var(--ms-border);
+    border-radius: 8px;
+    font-size: 13px;
+    margin-bottom: 15px;
+}
+
+/* =========================================
+   RESPONSIVE DESIGN
+========================================= */
+
+@media (max-width: 768px) {
+
+    .my-students-header {
+        align-items: flex-start;
+    }
+
+    .my-students-stats {
+        grid-template-columns: 1fr;
+    }
+
+    .my-students-controls {
+        flex-direction: column;
+    }
+
+    .my-students-controls select {
+        height: 43px;
+        width: 100%;
+    }
+
+    .my-students-panel {
+        padding: 15px;
+    }
+
+}
+
+@media (max-width: 480px) {
+
+    .my-students-header h2 {
+        font-size: 20px;
+    }
+
+    .my-students-header p {
+        font-size: 12px;
+    }
+
+    .my-students-refresh {
+        padding: 9px 11px;
+    }
+
+    .my-students-stat-card {
+        padding: 17px;
+    }
+
+}
+
+
+/* =========================================
+   SUBJECT BADGES
+========================================= */
+
+.my-student-subjects {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    max-width: 260px;
+}
+
+.my-student-subject {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 8px;
+    border-radius: 6px;
+    background: var(--ms-accent-bg);
+    color: var(--ms-accent);
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.my-student-no-subject {
+    color: var(--ms-muted);
+}
+
+.my-students-controls {
+    flex-wrap: wrap;
+}
+
+.my-students-controls select:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+@media (max-width: 768px) {
+    .my-students-subjects {
+        max-width: 220px;
+    }
+}
+
+
+/* =========================================
+   SUBJECT BADGES
+========================================= */
+
+.my-student-subjects {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    max-width: 260px;
+}
+
+.my-student-subject {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 8px;
+    border-radius: 6px;
+    background: var(--ms-accent-bg);
+    color: var(--ms-accent);
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.my-student-no-subject {
+    color: var(--ms-muted);
+}
+
+/* =========================================
+   RESET FILTER BUTTON
+========================================= */
+
+.my-students-reset {
+    padding: 0 15px;
+    min-height: 43px;
+    border: 1px solid var(--ms-border);
+    border-radius: 9px;
+    background: var(--ms-surface);
+    color: var(--ms-text);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.my-students-reset:hover:not(:disabled) {
+    border-color: var(--ms-accent);
+    color: var(--ms-accent);
+}
+
+.my-students-reset:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.my-students-controls {
+    flex-wrap: wrap;
+}
+
+.my-students-controls select:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+@media (max-width: 768px) {
+
+    .my-student-subjects {
+        max-width: 220px;
+    }
+
+    .my-students-reset {
+        width: 100%;
+    }
+
+}

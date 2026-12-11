@@ -1,0 +1,375 @@
+ .documents-page { display:flex; flex-direction:column; gap:20px; color:var(--text-primary,#172033); }
+.documents-heading { display:flex; justify-content:space-between; align-items:center; gap:16px; }
+.documents-heading h1 { margin:0 0 5px; font-size:24px; }
+.documents-heading p,.documents-table-header p { margin:0; color:var(--text-secondary,#718096); font-size:13px; }
+.documents-heading-actions { display:flex; gap:10px; }
+.documents-btn { border:1px solid transparent; border-radius:9px; padding:10px 14px; display:inline-flex; align-items:center; justify-content:center; gap:8px; font-weight:600; cursor:pointer; font-size:13px; }
+.documents-btn:disabled { opacity:.6; cursor:not-allowed; }
+.documents-btn-primary { color:#fff; background:#3157d5; }
+.documents-btn-primary:hover { background:#2446b7; }
+.documents-btn-light { color:var(--text-primary,#263247); background:var(--card-bg,#fff); border-color:var(--border-color,#e3e8ef); }
+.documents-toolbar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; padding:14px; background:var(--card-bg,#fff); border:1px solid var(--border-color,#e5eaf1); border-radius:12px; }
+.documents-search,.documents-filter,.documents-sort { display:flex; align-items:center; gap:8px; border:1px solid var(--border-color,#e1e6ee); border-radius:8px; padding:0 10px; min-height:39px; color:var(--text-secondary,#667085); background:var(--input-bg,#fff); }
+.documents-search { flex:1 1 240px; }
+.documents-search input,.documents-toolbar select { border:0; outline:0; background:transparent; color:var(--text-primary,#263247); min-width:0; font-size:13px; }
+.documents-search input { width:100%; }
+.documents-filter select,.documents-sort select { border:0; outline:0; background:transparent; color:var(--text-primary,#263247); font-size:13px; }
+.documents-select { min-height:39px; padding:0 10px; border:1px solid var(--border-color,#e1e6ee); border-radius:8px; background:var(--input-bg,#fff); color:var(--text-primary,#263247); font-size:13px; max-width:190px; }
+.documents-table-card { background:var(--card-bg,#fff); border:1px solid var(--border-color,#e5eaf1); border-radius:12px; overflow:hidden; }
+.documents-table-header { padding:17px 19px; border-bottom:1px solid var(--border-color,#e8edf3); }
+.documents-table-header h3 { margin:0 0 4px; font-size:16px; }
+.documents-table-wrap { width:100%; overflow-x:auto; }
+.documents-table { width:100%; border-collapse:collapse; min-width:1050px; }
+.documents-table th { padding:12px 14px; text-align:left; font-size:11px; text-transform:uppercase; letter-spacing:.04em; color:var(--text-secondary,#778399); background:var(--table-head,#f8fafc); white-space:nowrap; }
+.documents-table td { padding:13px 14px; border-top:1px solid var(--border-color,#edf0f4); font-size:12px; color:var(--text-primary,#344054); vertical-align:middle; }
+.documents-title-cell { display:flex; align-items:center; gap:10px; min-width:165px; }
+.documents-title-cell strong { display:block; font-size:12px; }
+.documents-title-cell small { display:block; max-width:190px; margin-top:3px; color:var(--text-secondary,#778399); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.documents-file-icon { width:34px; height:34px; display:grid; place-items:center; border-radius:9px; color:#3157d5; background:#edf2ff; flex-shrink:0; }
+.documents-type-badge { display:inline-block; padding:5px 8px; border-radius:20px; background:#eef2ff; color:#4057a8; font-size:11px; white-space:nowrap; }
+.documents-filename { max-width:170px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.documents-row-actions { display:flex; align-items:center; gap:5px; }
+.documents-row-actions button,.documents-modal-header > button,.documents-alert button { display:grid; place-items:center; border:0; background:transparent; color:var(--text-secondary,#667085); cursor:pointer; padding:7px; border-radius:7px; }
+.documents-row-actions button:hover { background:var(--hover-bg,#f1f4f9); color:#3157d5; }
+.documents-row-actions .documents-delete-action:hover { color:#dc2626; background:#fff0f0; }
+.documents-empty { min-height:220px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:9px; color:var(--text-secondary,#778399); font-size:13px; }
+.documents-empty h3 { margin:0; color:var(--text-primary,#263247); font-size:16px; }
+.documents-empty p { margin:0; }
+.documents-spin { animation:documents-spin 1s linear infinite; }
+@keyframes documents-spin { to { transform:rotate(360deg); } }
+.documents-alert { display:flex; align-items:center; gap:9px; padding:11px 13px; border-radius:9px; font-size:13px; }
+.documents-alert button { margin-left:auto; }
+.documents-alert-error { background:#fff0f0; color:#b42318; }
+.documents-alert-success { background:#ecfdf3; color:#067647; }
+.documents-modal-backdrop { position:fixed; inset:0; z-index:1200; display:flex; align-items:center; justify-content:center; padding:18px; background:rgba(15,23,42,.58); }
+.documents-modal { width:min(620px,100%); max-height:92vh; overflow-y:auto; background:var(--card-bg,#fff); color:var(--text-primary,#172033); border-radius:14px; box-shadow:0 20px 60px rgba(0,0,0,.22); }
+.documents-modal-header { display:flex; justify-content:space-between; align-items:flex-start; padding:20px 22px; border-bottom:1px solid var(--border-color,#e5eaf1); }
+.documents-modal-header h2 { margin:0 0 5px; font-size:19px; }
+.documents-modal-header p { margin:0; color:var(--text-secondary,#718096); font-size:12px; }
+.documents-form { display:flex; flex-direction:column; gap:15px; padding:20px 22px 22px; }
+.documents-form label { display:flex; flex-direction:column; gap:7px; font-size:13px; font-weight:600; }
+.documents-form label > span { color:#dc2626; display:inline; }
+.documents-form label small { color:var(--text-secondary,#718096); font-weight:400; }
+.documents-form input:not([type=file]),.documents-form select,.documents-form textarea { width:100%; box-sizing:border-box; border:1px solid var(--border-color,#dce2ea); border-radius:8px; padding:10px 11px; outline:none; background:var(--input-bg,#fff); color:var(--text-primary,#263247); font:inherit; font-weight:400; }
+.documents-form textarea { resize:vertical; }
+.documents-form input:focus,.documents-form select:focus,.documents-form textarea:focus { border-color:#5475e8; box-shadow:0 0 0 3px rgba(49,87,213,.1); }
+.documents-form-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.documents-file-picker { border:1.5px dashed #aab7cc; border-radius:10px; padding:18px; align-items:center; text-align:center; color:#3157d5; background:var(--table-head,#f8fafc); cursor:pointer; }
+.documents-file-picker strong { color:var(--text-primary,#263247); }
+.documents-file-picker span { color:var(--text-secondary,#718096); font-size:11px; font-weight:400; }
+.documents-file-picker input { max-width:100%; font-size:11px; color:var(--text-secondary,#718096); }
+.documents-current-file { padding:10px 12px; background:var(--table-head,#f8fafc); border-radius:8px; font-size:12px; color:var(--text-secondary,#718096); overflow-wrap:anywhere; }
+.documents-current-file strong { color:var(--text-primary,#263247); }
+.documents-generated-note { color:var(--text-secondary,#718096); font-size:11px; }
+.documents-modal-actions { display:flex; justify-content:flex-end; gap:9px; padding-top:5px; }
+.admin-dashboard.dark .documents-page { color:#e5e7eb; }
+.admin-dashboard.dark .documents-toolbar,.admin-dashboard.dark .documents-table-card,.admin-dashboard.dark .documents-modal { --card-bg:#1e293b; --input-bg:#172235; --border-color:#334155; --text-primary:#e5e7eb; --text-secondary:#a7b2c3; --table-head:#172235; --hover-bg:#27364c; }
+.admin-dashboard.dark .documents-search,.admin-dashboard.dark .documents-filter,.admin-dashboard.dark .documents-sort,.admin-dashboard.dark .documents-select { background:#172235; border-color:#334155; color:#cbd5e1; }
+.admin-dashboard.dark .documents-toolbar input,.admin-dashboard.dark .documents-toolbar select { color:#e5e7eb; }
+.admin-dashboard.dark .documents-type-badge { background:#27365e; color:#c7d2fe; }
+.admin-dashboard.dark .documents-file-icon { background:#27365e; color:#c7d2fe; }
+@media (max-width:900px) { .documents-toolbar > * { flex:1 1 180px; max-width:none; } .documents-search { flex-basis:100%; } }
+@media (max-width:600px) { .documents-heading { align-items:flex-start; flex-direction:column; } .documents-heading-actions { width:100%; } .documents-heading-actions .documents-btn { flex:1; } .documents-form-grid { grid-template-columns:1fr; } .documents-modal-header,.documents-form { padding-left:16px; padding-right:16px; } }
+
+
+/* Required field labels: keep the red asterisk beside the label text */
+.documents-form .documents-label-text {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 4px;
+    line-height: 1.4;
+}
+
+.documents-form .documents-label-text span {
+    display: inline;
+    color: #dc2626;
+    font-size: 14px;
+    line-height: 1;
+}
+
+/* Keep the input/select on the next line below the label */
+.documents-form > label,
+.documents-form-grid > label {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 7px;
+}
+
+
+/* =========================================
+   DOCUMENTS PAGE - DARK MODE FIX
+========================================= */
+
+.admin-dashboard.dark .documents-page {
+    color: #e5e7eb;
+}
+
+/* Refresh and other light buttons */
+.admin-dashboard.dark .documents-btn-light {
+    background: #1e293b;
+    color: #e5e7eb;
+    border-color: #475569;
+}
+
+.admin-dashboard.dark .documents-btn-light:hover {
+    background: #334155;
+    border-color: #64748b;
+    color: #ffffff;
+}
+
+/* Toolbar */
+.admin-dashboard.dark .documents-toolbar {
+    background: #1e293b;
+    border-color: #334155;
+}
+
+/* Search, filters and sorting */
+.admin-dashboard.dark .documents-search,
+.admin-dashboard.dark .documents-filter,
+.admin-dashboard.dark .documents-sort,
+.admin-dashboard.dark .documents-select {
+    background-color: #172235;
+    border-color: #475569;
+    color: #f1f5f9;
+}
+
+/* Dropdown text */
+.admin-dashboard.dark .documents-toolbar select,
+.admin-dashboard.dark .documents-filter select,
+.admin-dashboard.dark .documents-sort select {
+    background-color: #172235;
+    color: #f1f5f9;
+    border-color: #475569;
+}
+
+/* Dropdown options */
+.admin-dashboard.dark .documents-toolbar select option,
+.admin-dashboard.dark .documents-select option {
+    background-color: #1e293b;
+    color: #f1f5f9;
+}
+
+/* Search input */
+.admin-dashboard.dark .documents-search input {
+    background: transparent;
+    color: #f1f5f9;
+}
+
+.admin-dashboard.dark .documents-search input::placeholder {
+    color: #94a3b8;
+}
+
+/* Focus state */
+.admin-dashboard.dark .documents-toolbar select:focus,
+.admin-dashboard.dark .documents-select:focus {
+    outline: none;
+    border-color: #818cf8;
+    box-shadow: 0 0 0 2px rgba(129, 140, 248, 0.2);
+}
+
+/* Native dark controls where supported */
+.admin-dashboard.dark .documents-toolbar,
+.admin-dashboard.dark .documents-modal {
+    color-scheme: dark;
+}
+
+/* ==========================================
+   DOCUMENT DELETE CONFIRMATION MODAL
+========================================== */
+
+.documents-delete-backdrop {
+    z-index: 9999;
+    backdrop-filter: blur(5px);
+}
+
+.documents-delete-modal {
+    position: relative;
+    width: 100%;
+    max-width: 430px;
+    padding: 35px 30px 30px;
+    border-radius: 18px;
+    background: var(--card-bg, #ffffff);
+    color: var(--text-primary, #1e293b);
+    text-align: center;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.22);
+    animation: documentsDeleteIn 0.22s ease;
+}
+
+/* CLOSE BUTTON */
+
+.documents-delete-close {
+    position: absolute;
+    top: 13px;
+    right: 13px;
+    width: 35px;
+    height: 35px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--border-color, #e2e8f0);
+    border-radius: 9px;
+    background: var(--hover-bg, #f1f5f9);
+    color: var(--text-primary, #334155);
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.documents-delete-close:hover {
+    background: #fee2e2;
+    border-color: #fecaca;
+    color: #dc2626;
+}
+
+.documents-delete-close:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+
+/* WARNING ICON */
+
+.documents-delete-icon {
+    width: 68px;
+    height: 68px;
+    margin: 0 auto 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: #fee2e2;
+    color: #dc2626;
+}
+
+
+/* MODAL TEXT */
+
+.documents-delete-modal h2 {
+    margin: 0 0 12px;
+    color: var(--text-primary, #1e293b);
+    font-size: 23px;
+    font-weight: 700;
+}
+
+.documents-delete-modal p {
+    margin: 0;
+    color: var(--text-secondary, #64748b);
+    font-size: 14px;
+    line-height: 1.8;
+    overflow-wrap: anywhere;
+}
+
+.documents-delete-modal p strong {
+    color: var(--text-primary, #1e293b);
+    font-weight: 700;
+}
+
+
+/* ACTION BUTTONS */
+
+.documents-delete-actions {
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    margin-top: 28px;
+}
+
+.documents-confirm-delete-btn {
+    padding: 11px 20px;
+    border: none;
+    border-radius: 9px;
+    background: #dc2626;
+    color: #ffffff;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.documents-confirm-delete-btn:hover {
+    background: #b91c1c;
+    transform: translateY(-1px);
+}
+
+.documents-confirm-delete-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+    transform: none;
+}
+
+
+/* ==========================================
+   DARK MODE
+========================================== */
+
+.admin-dashboard.dark .documents-delete-modal {
+    background: #1e293b;
+    color: #f8fafc;
+}
+
+.admin-dashboard.dark .documents-delete-modal h2,
+.admin-dashboard.dark .documents-delete-modal p strong {
+    color: #f8fafc;
+}
+
+.admin-dashboard.dark .documents-delete-modal p {
+    color: #cbd5e1;
+}
+
+.admin-dashboard.dark .documents-delete-close {
+    background: #334155;
+    border-color: #475569;
+    color: #f1f5f9;
+}
+
+.admin-dashboard.dark .documents-delete-close:hover {
+    background: #7f1d1d;
+    border-color: #991b1b;
+    color: #ffffff;
+}
+
+
+/* ==========================================
+   ANIMATION
+========================================== */
+
+@keyframes documentsDeleteIn {
+    from {
+        opacity: 0;
+        transform: translateY(12px) scale(0.96);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+
+/* ==========================================
+   RESPONSIVE DESIGN
+========================================== */
+
+@media (max-width: 480px) {
+
+    .documents-delete-modal {
+        max-width: 100%;
+        padding: 30px 20px 24px;
+    }
+
+    .documents-delete-modal h2 {
+        font-size: 21px;
+    }
+
+    .documents-delete-actions {
+        flex-direction: column-reverse;
+        gap: 10px;
+    }
+
+    .documents-delete-actions button {
+        width: 100%;
+        min-height: 43px;
+    }
+
+}

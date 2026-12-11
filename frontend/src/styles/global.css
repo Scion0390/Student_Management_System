@@ -1,0 +1,93 @@
+/* GLOBAL RESET */
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+/* BODY */
+
+body {
+    font-family: Inter, "Segoe UI", Roboto, Arial, sans-serif;
+
+    background: var(--background);
+    color: var(--text-primary);
+
+    transition:
+        background 0.2s ease,
+        color 0.2s ease;
+
+    min-height: 100vh;
+}
+
+/* FORM ELEMENTS */
+
+button,
+input,
+select,
+textarea {
+    font-family: inherit;
+}
+
+button {
+    cursor: pointer;
+}
+
+button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+/* LINKS */
+
+a {
+    text-decoration: none;
+    color: inherit;
+}
+
+/* HEADINGS */
+
+h1,
+h2,
+h3,
+h4,
+h5 {
+    color: var(--text-primary);
+}
+
+p {
+    line-height: 1.5;
+}
+
+/* ERROR MESSAGE */
+
+.error-message {
+    margin: 12px 0;
+    padding: 12px 15px;
+
+    border-radius: 8px;
+
+    font-size: 13px;
+    color: #b91c1c;
+    background: #fee2e2;
+}
+
+/* SUCCESS MESSAGE */
+
+.success-message {
+    margin: 12px 0;
+    padding: 12px 15px;
+
+    border-radius: 8px;
+
+    font-size: 13px;
+    color: #15803d;
+    background: #dcfce7;
+}
+
+/* APP CONTAINER */
+
+#root {
+    min-height: 100vh;
+}

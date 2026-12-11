@@ -1,0 +1,937 @@
+
+/* =========================================
+   EXAMINATIONS - THEME VARIABLES
+========================================= */
+
+.examinations-page {
+    --ex-text: var(--teacher-text, #202938);
+    --ex-muted: #8993a4;
+    --ex-surface: #ffffff;
+    --ex-border: #e8edf4;
+    --ex-input-bg: #ffffff;
+    --ex-table-head: #f7f9fc;
+    --ex-row-hover: #f5f8fd;
+    --ex-row-border: #edf0f5;
+
+    --ex-accent-bg: #edf3ff;
+    --ex-accent: #4776d0;
+
+    --ex-upcoming-bg: #fff5e7;
+    --ex-upcoming-text: #a66d1e;
+    --ex-upcoming-border: #f3dfba;
+
+    --ex-today-bg: #f2edff;
+    --ex-today-text: #7254b4;
+    --ex-today-border: #e1d7ff;
+
+    --ex-completed-bg: #e9f8ef;
+    --ex-completed-text: #287d49;
+    --ex-completed-border: #ccebd6;
+
+    --ex-error-bg: #fff0f0;
+    --ex-error-text: #be3d3d;
+    --ex-error-border: #f7d5d5;
+
+    --ex-shadow: 0 3px 12px rgba(0, 0, 0, 0.025);
+
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    padding: 4px;
+    min-width: 0;
+    color: var(--ex-text);
+    color-scheme: light;
+}
+
+/* =========================================
+   DARK MODE
+========================================= */
+
+:is(
+    .dark,
+    .dark-mode,
+    [data-theme="dark"],
+    [data-bs-theme="dark"],
+    .teacher-dashboard.dark
+) .examinations-page,
+
+.examinations-page:is(
+    .dark,
+    .dark-mode,
+    [data-theme="dark"],
+    [data-bs-theme="dark"]
+) {
+    --ex-text: #e5eaf2;
+    --ex-muted: #a0aec0;
+    --ex-surface: #172234;
+    --ex-border: #304057;
+    --ex-input-bg: #111d2e;
+    --ex-table-head: #202d40;
+    --ex-row-hover: #26364c;
+    --ex-row-border: #2d3b50;
+
+    --ex-accent-bg: #263b5d;
+    --ex-accent: #91baff;
+
+    --ex-upcoming-bg: #42351e;
+    --ex-upcoming-text: #f6cf80;
+    --ex-upcoming-border: #69532d;
+
+    --ex-today-bg: #342b4d;
+    --ex-today-text: #c5b1ff;
+    --ex-today-border: #51416f;
+
+    --ex-completed-bg: #1e3b30;
+    --ex-completed-text: #91ddb0;
+    --ex-completed-border: #315b47;
+
+    --ex-error-bg: #45262e;
+    --ex-error-text: #ffaaaa;
+    --ex-error-border: #69404a;
+
+    --ex-shadow: 0 3px 12px rgba(0, 0, 0, 0.15);
+
+    color-scheme: dark;
+}
+
+/* =========================================
+   PAGE HEADER
+========================================= */
+
+.examinations-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+}
+
+.examinations-header h2 {
+    margin: 0 0 7px;
+    color: var(--ex-text);
+    font-size: 24px;
+    font-weight: 700;
+}
+
+.examinations-header p {
+    margin: 0;
+    color: var(--ex-muted);
+    font-size: 14px;
+}
+
+/* =========================================
+   REFRESH BUTTON
+========================================= */
+
+.examinations-refresh {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+
+    min-width: max-content;
+    min-height: 40px;
+    padding: 10px 16px;
+
+    flex-shrink: 0;
+    white-space: nowrap;
+    box-sizing: border-box;
+
+    border: 1px solid var(--ex-border);
+    border-radius: 9px;
+    background: var(--ex-surface);
+    color: var(--ex-text);
+
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.2;
+
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.examinations-refresh svg {
+    flex-shrink: 0;
+}
+
+.examinations-refresh:hover:not(:disabled) {
+    border-color: var(--ex-accent);
+    color: var(--ex-accent);
+}
+
+.examinations-refresh:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+/* =========================================
+   SPIN ANIMATION
+========================================= */
+
+.exam-spin {
+    animation: exam-spin 1s linear infinite;
+}
+
+@keyframes exam-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* =========================================
+   STATISTICS
+========================================= */
+
+.examinations-stats {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 15px;
+}
+
+.exam-stat-card {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    padding: 18px 15px;
+    min-width: 0;
+
+    background: var(--ex-surface);
+    border: 1px solid var(--ex-border);
+    border-radius: 12px;
+    box-shadow: var(--ex-shadow);
+
+    transition: border-color 0.2s ease;
+}
+
+.exam-stat-card:hover {
+    border-color: var(--ex-accent);
+}
+
+.exam-stat-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 45px;
+    height: 45px;
+    flex-shrink: 0;
+    border-radius: 11px;
+}
+
+.exam-stat-icon.total {
+    background: var(--ex-accent-bg);
+    color: var(--ex-accent);
+}
+
+.exam-stat-icon.upcoming {
+    background: var(--ex-upcoming-bg);
+    color: var(--ex-upcoming-text);
+}
+
+.exam-stat-icon.today {
+    background: var(--ex-today-bg);
+    color: var(--ex-today-text);
+}
+
+.exam-stat-icon.completed {
+    background: var(--ex-completed-bg);
+    color: var(--ex-completed-text);
+}
+
+.exam-stat-card span {
+    display: block;
+    color: var(--ex-muted);
+    font-size: 12px;
+}
+
+.exam-stat-card h3 {
+    margin: 5px 0 0;
+    color: var(--ex-text);
+    font-size: 24px;
+}
+
+/* =========================================
+   ALERT
+========================================= */
+
+.exam-alert {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 13px 15px;
+    border-radius: 9px;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.exam-alert svg {
+    flex-shrink: 0;
+    margin-top: 1px;
+}
+
+.exam-alert.error {
+    background: var(--ex-error-bg);
+    border: 1px solid var(--ex-error-border);
+    color: var(--ex-error-text);
+}
+
+/* =========================================
+   FILTER AND LIST PANELS
+========================================= */
+
+.examinations-filter-panel,
+.examinations-list-panel {
+    background: var(--ex-surface);
+    border: 1px solid var(--ex-border);
+    border-radius: 13px;
+    padding: 22px;
+    box-shadow: var(--ex-shadow);
+    min-width: 0;
+}
+
+/* =========================================
+   FILTER HEADING
+========================================= */
+
+.exam-filter-heading {
+    margin-bottom: 18px;
+}
+
+.exam-filter-heading > div {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+}
+
+.exam-filter-heading svg {
+    color: var(--ex-accent);
+    flex-shrink: 0;
+}
+
+.exam-filter-heading h3 {
+    margin: 0;
+    color: var(--ex-text);
+    font-size: 16px;
+}
+
+/* =========================================
+   FILTER CONTROLS
+========================================= */
+
+.exam-filter-controls {
+    display: grid;
+    grid-template-columns: 1.5fr 1fr 1fr;
+    gap: 13px;
+}
+
+/* =========================================
+   SEARCH
+========================================= */
+
+.exam-search {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 0 12px;
+    height: 43px;
+    min-width: 0;
+    box-sizing: border-box;
+
+    border: 1px solid var(--ex-border);
+    border-radius: 8px;
+
+    background: var(--ex-input-bg);
+    color: var(--ex-muted);
+
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.exam-search:focus-within {
+    border-color: var(--ex-accent);
+    box-shadow: 0 0 0 3px rgba(71, 118, 208, 0.12);
+}
+
+.exam-search svg {
+    flex-shrink: 0;
+}
+
+.exam-search input {
+    width: 100%;
+    min-width: 0;
+    height: 100%;
+
+    border: none;
+    outline: none;
+
+    background: transparent;
+    color: var(--ex-text);
+    font-size: 12px;
+}
+
+.exam-search input::placeholder {
+    color: var(--ex-muted);
+    opacity: 0.8;
+}
+
+/* =========================================
+   COURSE AND STATUS DROPDOWNS
+========================================= */
+
+.exam-filter-controls select {
+    width: 100%;
+    min-width: 0;
+    height: 43px;
+    padding: 0 11px;
+    box-sizing: border-box;
+
+    border: 1px solid var(--ex-border);
+    border-radius: 8px;
+    outline: none;
+
+    background: var(--ex-input-bg);
+    color: var(--ex-text);
+
+    font-size: 12px;
+    cursor: pointer;
+
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.exam-filter-controls select:focus {
+    border-color: var(--ex-accent);
+    box-shadow: 0 0 0 3px rgba(71, 118, 208, 0.12);
+}
+
+.exam-filter-controls select option {
+    background: var(--ex-surface);
+    color: var(--ex-text);
+}
+
+/* =========================================
+   EXAMINATION LIST HEADING
+========================================= */
+
+.examinations-list-heading {
+    margin-bottom: 20px;
+}
+
+.examinations-list-heading h3 {
+    margin: 0 0 6px;
+    color: var(--ex-text);
+    font-size: 17px;
+}
+
+.examinations-list-heading span {
+    color: var(--ex-muted);
+    font-size: 12px;
+}
+
+/* =========================================
+   EXAMINATION LIST
+========================================= */
+
+.examinations-list {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+}
+
+/* =========================================
+   EXAMINATION CARD
+========================================= */
+
+.examination-card {
+    padding: 20px;
+    min-width: 0;
+
+    background: var(--ex-surface);
+    border: 1px solid var(--ex-border);
+    border-radius: 11px;
+
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.examination-card:hover,
+.examination-card.expanded {
+    border-color: var(--ex-accent);
+}
+
+.examination-card.expanded {
+    box-shadow: var(--ex-shadow);
+}
+
+/* =========================================
+   EXAMINATION CARD HEADER
+========================================= */
+
+.exam-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+    margin-bottom: 20px;
+}
+
+.exam-card-main {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+
+.exam-card-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 46px;
+    height: 46px;
+    flex-shrink: 0;
+
+    background: var(--ex-accent-bg);
+    color: var(--ex-accent);
+    border-radius: 11px;
+}
+
+.exam-card-main > div:last-child {
+    min-width: 0;
+}
+
+.exam-card-main h3 {
+    margin: 0 0 5px;
+    color: var(--ex-text);
+    font-size: 16px;
+    overflow-wrap: anywhere;
+}
+
+.exam-card-main span {
+    color: var(--ex-muted);
+    font-size: 12px;
+}
+
+/* =========================================
+   EXAMINATION STATUS BADGES
+========================================= */
+
+.exam-status {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    padding: 7px 11px;
+    border-radius: 7px;
+
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.exam-status.upcoming {
+    background: var(--ex-upcoming-bg);
+    color: var(--ex-upcoming-text);
+}
+
+.exam-status.today {
+    background: var(--ex-today-bg);
+    color: var(--ex-today-text);
+}
+
+.exam-status.completed {
+    background: var(--ex-completed-bg);
+    color: var(--ex-completed-text);
+}
+
+/* =========================================
+   EXAMINATION DETAILS
+========================================= */
+
+.exam-details-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 19px;
+}
+
+.exam-detail-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    min-width: 0;
+}
+
+.exam-detail-item > svg {
+    flex-shrink: 0;
+    margin-top: 2px;
+    color: var(--ex-accent);
+}
+
+.exam-detail-item > div {
+    min-width: 0;
+}
+
+.exam-detail-item span {
+    display: block;
+    margin-bottom: 5px;
+    color: var(--ex-muted);
+    font-size: 11px;
+}
+
+.exam-detail-item strong {
+    display: block;
+    overflow-wrap: anywhere;
+    color: var(--ex-text);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+/* =========================================
+   EXAMINATION CARD FOOTER
+========================================= */
+
+.exam-card-footer {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 19px;
+    padding-top: 15px;
+    border-top: 1px solid var(--ex-border);
+}
+
+/* =========================================
+   VIEW STUDENTS BUTTON
+========================================= */
+
+.exam-view-students {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+
+    min-height: 38px;
+    padding: 10px 14px;
+
+    border: 1px solid var(--ex-accent-bg);
+    border-radius: 8px;
+
+    background: var(--ex-accent-bg);
+    color: var(--ex-accent);
+
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.exam-view-students svg {
+    flex-shrink: 0;
+}
+
+.exam-view-students:hover {
+    border-color: var(--ex-accent);
+}
+
+/* =========================================
+   ELIGIBLE STUDENTS SECTION
+========================================= */
+
+.exam-students-section {
+    margin-top: 19px;
+    padding-top: 18px;
+    border-top: 1px solid var(--ex-border);
+}
+
+.exam-students-heading {
+    margin-bottom: 15px;
+}
+
+.exam-students-heading h4 {
+    margin: 0 0 5px;
+    color: var(--ex-text);
+    font-size: 14px;
+}
+
+.exam-students-heading span {
+    font-size: 11px;
+    color: var(--ex-muted);
+}
+
+/* =========================================
+   STUDENT TABLE
+========================================= */
+
+.exam-students-table-wrapper {
+    width: 100%;
+    overflow-x: auto;
+    border-radius: 8px;
+}
+
+.exam-students-table {
+    width: 100%;
+    min-width: 550px;
+    border-collapse: collapse;
+    text-align: left;
+}
+
+.exam-students-table th {
+    padding: 12px;
+
+    background: var(--ex-table-head);
+    color: var(--ex-muted);
+
+    font-size: 11px;
+    font-weight: 600;
+
+    border-bottom: 1px solid var(--ex-border);
+    white-space: nowrap;
+}
+
+.exam-students-table td {
+    padding: 12px;
+
+    color: var(--ex-text);
+    font-size: 12px;
+
+    border-bottom: 1px solid var(--ex-row-border);
+    white-space: nowrap;
+}
+
+.exam-students-table tbody tr {
+    background: var(--ex-surface);
+    transition: background 0.2s ease;
+}
+
+.exam-students-table tbody tr:hover {
+    background: var(--ex-row-hover);
+}
+
+.exam-students-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+/* =========================================
+   STUDENT NAME AND AVATAR
+========================================= */
+
+.exam-student-name {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+}
+
+.exam-student-avatar {
+    width: 33px;
+    height: 33px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    flex-shrink: 0;
+    border-radius: 50%;
+
+    background: var(--ex-accent-bg);
+    color: var(--ex-accent);
+
+    font-weight: 700;
+}
+
+.exam-student-name > div:last-child {
+    min-width: 0;
+}
+
+.exam-student-name strong,
+.exam-student-name span {
+    display: block;
+}
+
+.exam-student-name strong {
+    color: var(--ex-text);
+    font-size: 12px;
+}
+
+.exam-student-name span {
+    margin-top: 3px;
+    color: var(--ex-muted);
+    font-size: 10px;
+}
+
+/* =========================================
+   EMPTY AND LOADING STATES
+========================================= */
+
+.exam-student-empty,
+.exam-empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+
+    padding: 45px 15px;
+
+    text-align: center;
+    color: var(--ex-muted);
+    font-size: 12px;
+}
+
+.exam-empty-state > svg,
+.exam-student-empty > svg {
+    color: var(--ex-accent);
+}
+
+.exam-empty-state strong {
+    color: var(--ex-text);
+    font-size: 14px;
+}
+
+/* =========================================
+   RESPONSIVE DESIGN
+========================================= */
+
+@media (max-width: 1050px) {
+
+    .examinations-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .exam-details-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+}
+
+@media (max-width: 768px) {
+
+    .exam-filter-controls {
+        grid-template-columns: 1fr;
+    }
+
+    .examinations-filter-panel,
+    .examinations-list-panel {
+        padding: 15px;
+    }
+
+    .exam-details-grid {
+        gap: 17px 12px;
+    }
+
+    .exam-students-table-wrapper {
+        -webkit-overflow-scrolling: touch;
+    }
+
+}
+
+@media (max-width: 480px) {
+
+    .examinations-page {
+        gap: 17px;
+    }
+
+    .examinations-header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .examinations-header h2 {
+        font-size: 20px;
+    }
+
+    .examinations-header p {
+        font-size: 12px;
+    }
+
+    .examinations-refresh {
+        min-height: 38px;
+        padding: 9px 13px;
+    }
+
+    .examinations-stats {
+        gap: 10px;
+    }
+
+    .exam-stat-card {
+        padding: 13px 10px;
+        gap: 9px;
+    }
+
+    .exam-stat-icon {
+        width: 36px;
+        height: 36px;
+    }
+
+    .exam-stat-card span {
+        font-size: 10px;
+    }
+
+    .exam-stat-card h3 {
+        font-size: 20px;
+    }
+
+    .examinations-filter-panel,
+    .examinations-list-panel {
+        padding: 13px;
+    }
+
+    .examination-card {
+        padding: 14px;
+    }
+
+    .exam-card-main {
+        gap: 9px;
+    }
+
+    .exam-card-main h3 {
+        font-size: 14px;
+    }
+
+    .exam-card-icon {
+        width: 39px;
+        height: 39px;
+    }
+
+    .exam-card-header {
+        align-items: flex-start;
+        gap: 10px;
+    }
+
+    .exam-status {
+        padding: 6px 8px;
+        font-size: 10px;
+    }
+
+    .exam-details-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 16px 10px;
+    }
+
+    .exam-view-students {
+        width: 100%;
+    }
+
+}
+
+/* =========================================
+   DARK MODE - ADDITIONAL COMPATIBILITY
+========================================= */
+
+:is(
+    .dark,
+    .dark-mode,
+    [data-theme="dark"],
+    [data-bs-theme="dark"],
+    .teacher-dashboard.dark
+) .examinations-page .examination-card {
+    background: var(--ex-surface);
+}
+
+:is(
+    .dark,
+    .dark-mode,
+    [data-theme="dark"],
+    [data-bs-theme="dark"],
+    .teacher-dashboard.dark
+) .examinations-page .exam-alert.error {
+    background: var(--ex-error-bg);
+    border-color: var(--ex-error-border);
+    color: var(--ex-error-text);
+}

@@ -1,0 +1,784 @@
+.fees-page {
+    width: 100%;
+    padding: 12px;
+    color: var(--text-primary);
+}
+
+.fees-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+}
+
+.fees-header h1 {
+    font-size: 26px;
+    margin-bottom: 4px;
+}
+
+.fees-header p {
+    color: var(--text-secondary);
+    font-size: 13px;
+}
+
+.fees-refresh-btn {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 8px 13px;
+    border: none;
+    border-radius: 7px;
+    background: var(--primary);
+    color: white;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.fees-refresh-btn:hover {
+    background: var(--primary-hover);
+}
+
+.fees-summary-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 14px;
+}
+
+.fees-summary-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    padding: 14px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+}
+
+.fees-summary-icon {
+    width: 40px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    border-radius: 9px;
+}
+
+.fees-summary-icon.purple {
+    color: #6d5ce7;
+    background: #eeeaff;
+}
+
+.fees-summary-icon.blue {
+    color: #2563eb;
+    background: #dbeafe;
+}
+
+.fees-summary-icon.green {
+    color: #16a34a;
+    background: #dcfce7;
+}
+
+.fees-summary-icon.orange {
+    color: #d97706;
+    background: #fef3c7;
+}
+
+.fees-summary-card span {
+    display: block;
+    color: var(--text-secondary);
+    font-size: 11px;
+    margin-bottom: 5px;
+}
+
+.fees-summary-card h2 {
+    font-size: 18px;
+    overflow-wrap: anywhere;
+}
+
+.fees-filter-panel {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px;
+    margin-bottom: 14px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+}
+
+.fees-search-box {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1;
+    min-width: 180px;
+    padding: 0 10px;
+    height: 38px;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    color: var(--text-secondary);
+}
+
+.fees-search-box input {
+    width: 100%;
+    min-width: 0;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: var(--text-primary);
+    font-size: 12px;
+}
+
+.fees-filter-panel select {
+    height: 38px;
+    max-width: 230px;
+    padding: 0 10px;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    outline: none;
+    background: var(--surface);
+    color: var(--text-primary);
+    font-size: 12px;
+}
+
+.fees-table-card {
+    overflow: hidden;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+}
+
+.fees-table-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+    color: var(--primary);
+}
+
+.fees-table-heading h2 {
+    font-size: 16px;
+    margin-bottom: 4px;
+}
+
+.fees-table-heading p {
+    color: var(--text-secondary);
+    font-size: 11px;
+}
+
+.fees-table-wrapper {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.fees-table {
+    width: 100%;
+    border-collapse: collapse;
+    white-space: nowrap;
+}
+
+.fees-table th,
+.fees-table td {
+    padding: 11px 14px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+    font-size: 12px;
+}
+
+.fees-table th {
+    background: var(--background);
+    color: var(--text-secondary);
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+}
+
+.fees-table tbody tr:hover {
+    background: var(--background);
+}
+
+.fees-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.fees-student-info {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.fees-student-info strong {
+    font-size: 12px;
+    color: var(--text-primary);
+}
+
+.fees-student-info span {
+    color: var(--text-secondary);
+    font-size: 10px;
+}
+
+.fees-amount {
+    font-weight: 600;
+}
+
+.fees-paid {
+    color: var(--success);
+    font-weight: 600;
+}
+
+.fees-remaining {
+    color: var(--danger);
+    font-weight: 600;
+}
+
+.fees-status {
+    display: inline-block;
+    padding: 4px 8px;
+    border-radius: 20px;
+    font-size: 10px;
+    font-weight: 700;
+}
+
+.fees-status-paid {
+    color: #15803d;
+    background: #dcfce7;
+}
+
+.fees-status-partial {
+    color: #1d4ed8;
+    background: #dbeafe;
+}
+
+.fees-status-pending {
+    color: #b45309;
+    background: #fef3c7;
+}
+
+.fees-status-overdue {
+    color: #b91c1c;
+    background: #fee2e2;
+}
+
+.fees-empty-state {
+    padding: 35px 15px;
+    text-align: center;
+    color: var(--text-secondary);
+    font-size: 13px;
+}
+
+/* SUCCESS MESSAGE */
+
+.fees-success {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 13px;
+    margin-bottom: 14px;
+    border-radius: 8px;
+    background: #dcfce7;
+    color: #15803d;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.fees-success button {
+    margin-left: auto;
+    display: flex;
+    border: none;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+}
+
+/* INSTALLMENT TOGGLE */
+
+.fees-installment-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 9px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--surface);
+    color: var(--primary);
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.fees-installment-toggle:hover {
+    background: var(--background);
+}
+
+/* INSTALLMENT SECTION */
+
+.fees-installments-section {
+    padding: 14px;
+    background: var(--background);
+    border-radius: 8px;
+}
+
+.fees-installments-section h3,
+.fees-payment-history h3 {
+    margin-bottom: 11px;
+    font-size: 14px;
+    color: var(--text-primary);
+}
+
+.fees-installment-list {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+}
+
+.fees-installment-card {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(100px, 1fr)) auto;
+    align-items: center;
+    gap: 10px;
+    padding: 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+}
+
+.fees-installment-card > div {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.fees-installment-card > div > span:first-child {
+    color: var(--text-secondary);
+    font-size: 10px;
+}
+
+.fees-installment-card strong {
+    color: var(--text-primary);
+    font-size: 12px;
+}
+
+.fees-pay-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 7px 10px;
+    border: none;
+    border-radius: 6px;
+    background: var(--primary);
+    color: white;
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.fees-pay-btn:hover {
+    background: var(--primary-hover);
+}
+
+.fees-fully-paid {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--success);
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.fees-no-installments {
+    padding: 12px;
+    color: var(--text-secondary);
+    font-size: 12px;
+}
+
+.fees-payment-history {
+    margin-top: 18px;
+    padding-top: 15px;
+    border-top: 1px solid var(--border);
+}
+
+/* PAYMENT MODAL */
+
+.fees-modal-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 15px;
+    background: rgba(0, 0, 0, 0.55);
+    overflow-y: auto;
+}
+
+.fees-payment-modal {
+    width: 100%;
+    max-width: 480px;
+    max-height: 90vh;
+    overflow-y: auto;
+    padding: 18px;
+    background: var(--surface);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    box-shadow: 0 15px 50px rgba(0, 0, 0, 0.2);
+}
+
+.fees-modal-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.fees-modal-header h2 {
+    font-size: 18px;
+    margin-bottom: 4px;
+}
+
+.fees-modal-header p {
+    color: var(--text-secondary);
+    font-size: 12px;
+}
+
+.fees-modal-header button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--background);
+    color: var(--text-primary);
+    cursor: pointer;
+}
+
+.fees-payment-info {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    padding: 12px;
+    margin-bottom: 16px;
+    background: var(--background);
+    border-radius: 8px;
+}
+
+.fees-payment-info > div {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.fees-payment-info span {
+    color: var(--text-secondary);
+    font-size: 10px;
+}
+
+.fees-payment-info strong {
+    font-size: 13px;
+}
+
+.fees-payment-form {
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+}
+
+.fees-payment-form label {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    color: var(--text-primary);
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.fees-payment-form input,
+.fees-payment-form select,
+.fees-payment-form textarea {
+    width: 100%;
+    padding: 9px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    outline: none;
+    background: var(--surface);
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 12px;
+}
+
+.fees-payment-form input:focus,
+.fees-payment-form select:focus,
+.fees-payment-form textarea:focus {
+    border-color: var(--primary);
+}
+
+.fees-payment-form textarea {
+    resize: vertical;
+}
+
+.fees-payment-error {
+    padding: 9px 11px;
+    border-radius: 6px;
+    background: #fee2e2;
+    color: #b91c1c;
+    font-size: 11px;
+}
+
+.fees-modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 4px;
+}
+
+.fees-cancel-btn,
+.fees-submit-payment-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 9px 13px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.fees-cancel-btn {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text-primary);
+}
+
+.fees-submit-payment-btn {
+    border: none;
+    background: var(--primary);
+    color: white;
+}
+
+.fees-submit-payment-btn:hover {
+    background: var(--primary-hover);
+}
+
+.fees-cancel-btn:disabled,
+.fees-submit-payment-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 1100px) {
+    .fees-summary-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .fees-filter-panel {
+        flex-wrap: wrap;
+    }
+
+    .fees-search-box {
+        flex-basis: 100%;
+    }
+
+    .fees-filter-panel select {
+        flex: 1;
+        max-width: none;
+    }
+
+    .fees-installment-card {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 600px) {
+    .fees-page {
+        padding: 10px;
+    }
+
+    .fees-header {
+        align-items: flex-start;
+    }
+
+    .fees-header h1 {
+        font-size: 21px;
+    }
+
+    .fees-refresh-btn {
+        padding: 7px 9px;
+        font-size: 11px;
+    }
+
+    .fees-summary-grid {
+        grid-template-columns: 1fr;
+        gap: 9px;
+    }
+
+    .fees-summary-card {
+        padding: 12px;
+    }
+
+    .fees-filter-panel {
+        padding: 10px;
+    }
+
+    .fees-filter-panel select {
+        width: 100%;
+        flex-basis: 100%;
+    }
+
+    .fees-table th,
+    .fees-table td {
+        padding: 9px 10px;
+    }
+
+    .fees-installment-card {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .fees-payment-modal {
+        padding: 15px;
+    }
+
+    .fees-payment-info {
+        gap: 12px;
+    }
+
+    .fees-modal-actions {
+        flex-direction: column-reverse;
+    }
+
+    .fees-cancel-btn,
+    .fees-submit-payment-btn {
+        width: 100%;
+    }
+}
+
+/* Professional payment receipt actions — append to Fees.css */
+.fees-receipt-actions {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 4px;
+    border: 1px solid #e5eaf2;
+    border-radius: 12px;
+    background: #f8fafc;
+    white-space: nowrap;
+}
+
+.fees-receipt-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-height: 34px;
+    padding: 0 11px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #334155;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 650;
+    line-height: 1;
+    cursor: pointer;
+    transition: background .18s ease, border-color .18s ease, color .18s ease, box-shadow .18s ease, transform .18s ease;
+}
+
+.fees-receipt-print {
+    border-color: #dbeafe;
+    color: #1d4ed8;
+}
+
+.fees-receipt-print:hover:not(:disabled) {
+    background: #eff6ff;
+    border-color: #93c5fd;
+    box-shadow: 0 2px 7px rgba(37, 99, 235, .10);
+}
+
+.fees-receipt-download {
+    border-color: #d1fae5;
+    color: #047857;
+}
+
+.fees-receipt-download:hover:not(:disabled) {
+    background: #ecfdf5;
+    border-color: #6ee7b7;
+    box-shadow: 0 2px 7px rgba(5, 150, 105, .10);
+}
+
+.fees-receipt-btn:focus-visible {
+    outline: 3px solid rgba(59, 130, 246, .22);
+    outline-offset: 2px;
+}
+
+.fees-receipt-btn:active:not(:disabled) {
+    transform: translateY(1px);
+}
+
+.fees-receipt-btn:disabled {
+    opacity: .58;
+    cursor: wait;
+    box-shadow: none;
+}
+
+.fees-receipt-loading {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    margin-top: 7px;
+    color: #64748b;
+    font-size: 11px;
+    font-weight: 550;
+    white-space: nowrap;
+}
+
+.fees-receipt-spinner {
+    width: 12px;
+    height: 12px;
+    border: 2px solid #dbeafe;
+    border-top-color: #2563eb;
+    border-radius: 50%;
+    animation: fees-receipt-spin .7s linear infinite;
+}
+
+@keyframes fees-receipt-spin {
+    to { transform: rotate(360deg); }
+}
+
+/* Keep the action controls readable on narrow screens. */
+.fees-payment-history .fees-table th:last-child,
+.fees-payment-history .fees-table td:last-child {
+    min-width: 155px;
+    text-align: center;
+}
+
+@media (max-width: 640px) {
+    .fees-receipt-actions {
+        gap: 5px;
+        padding: 3px;
+    }
+
+    .fees-receipt-btn {
+        min-height: 32px;
+        padding: 0 9px;
+        font-size: 11px;
+    }
+}

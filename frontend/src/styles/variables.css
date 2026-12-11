@@ -1,0 +1,53 @@
+:root {
+    /* Primary Colors */
+    --primary: #4f46e5;
+    --primary-hover: #4338ca;
+    --primary-light: #eef2ff;
+
+    /* Background */
+    --background: #f5f7fb;
+    --surface: #ffffff;
+
+    /* Text */
+    --text-primary: #172033;
+    --text-secondary: #64748b;
+
+    /* Borders */
+    --border: #e2e8f0;
+
+    /* Status Colors */
+    --success: #16a34a;
+    --danger: #dc2626;
+    --warning: #d97706;
+
+    /* Sidebar */
+    --sidebar-bg: #172554;
+
+    /* Effects */
+    --shadow: 0 4px 20px rgba(15, 23, 42, 0.05);
+    --radius: 12px;
+}
+
+/* DARK THEME */
+
+[data-theme="dark"] {
+    --primary: #818cf8;
+    --primary-hover: #6366f1;
+    --primary-light: #312e81;
+
+    --background: #0f172a;
+    --surface: #1e293b;
+
+    --text-primary: #f1f5f9;
+    --text-secondary: #94a3b8;
+
+    --border: #334155;
+
+    --success: #22c55e;
+    --danger: #f87171;
+    --warning: #fbbf24;
+
+    --sidebar-bg: #020617;
+
+    --shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+}

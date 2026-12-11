@@ -1,0 +1,290 @@
+.student-excel-page {
+    width: 100%;
+}
+
+.student-excel-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 25px;
+    color: var(--text-primary, #1e293b);
+}
+
+.student-excel-heading h2 {
+    margin: 0 0 6px;
+    font-size: 23px;
+}
+
+.student-excel-heading p,
+.excel-card-heading p {
+    margin: 0;
+    color: var(--text-secondary, #64748b);
+    font-size: 13px;
+}
+
+.excel-cards {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px;
+}
+
+.excel-card,
+.excel-results-card {
+    padding: 24px;
+    border: 1px solid var(--border-color, #e2e8f0);
+    border-radius: 14px;
+    background: var(--card-bg, #ffffff);
+    color: var(--text-primary, #1e293b);
+    min-width: 0;
+}
+
+.excel-card-heading {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 25px;
+}
+
+.excel-card-heading h3 {
+    margin: 0 0 5px;
+    font-size: 17px;
+}
+
+.excel-icon {
+    width: 46px;
+    height: 46px;
+    display: grid;
+    place-items: center;
+    border-radius: 12px;
+}
+
+.export-icon {
+    color: #2563eb;
+    background: #dbeafe;
+}
+
+.import-icon {
+    color: #059669;
+    background: #d1fae5;
+}
+
+.excel-form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 17px;
+}
+
+.excel-form-group label {
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.excel-form-group input,
+.excel-form-group select {
+    width: 100%;
+    min-height: 43px;
+    padding: 10px 12px;
+    border: 1px solid var(--border-color, #cbd5e1);
+    border-radius: 8px;
+    outline: none;
+    background: var(--input-bg, #ffffff);
+    color: var(--text-primary, #1e293b);
+    font-size: 13px;
+}
+
+.excel-form-group input:focus,
+.excel-form-group select:focus {
+    border-color: #2563eb;
+}
+
+.excel-date-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.excel-primary-button {
+    width: 100%;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    margin-top: 10px;
+    border: none;
+    border-radius: 8px;
+    background: #2563eb;
+    color: white;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+
+.excel-primary-button:hover {
+    background: #1d4ed8;
+}
+
+.excel-primary-button:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+}
+
+.import-button {
+    background: #059669;
+}
+
+.import-button:hover {
+    background: #047857;
+}
+
+.excel-import-note {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    padding: 12px;
+    margin: 18px 0;
+    border-radius: 8px;
+    background: #eff6ff;
+    color: #1e40af;
+}
+
+.excel-import-note svg {
+    flex-shrink: 0;
+    margin-top: 2px;
+}
+
+.excel-import-note p {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.excel-message {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 15px;
+    margin-bottom: 18px;
+    border-radius: 8px;
+    font-size: 13px;
+}
+
+.excel-message.success {
+    color: #047857;
+    background: #d1fae5;
+}
+
+.excel-message.error {
+    color: #b91c1c;
+    background: #fee2e2;
+}
+
+.excel-results-card {
+    margin-top: 22px;
+}
+
+.excel-results-card h3 {
+    margin: 0 0 18px;
+}
+
+.excel-result-stats {
+    display: flex;
+    gap: 15px;
+    margin-bottom: 20px;
+}
+
+.excel-result-stats div {
+    min-width: 120px;
+    padding: 15px;
+    border-radius: 9px;
+    background: var(--input-bg, #f8fafc);
+}
+
+.excel-result-stats strong,
+.excel-result-stats span {
+    display: block;
+}
+
+.excel-result-stats strong {
+    margin-bottom: 5px;
+    font-size: 23px;
+}
+
+.excel-result-stats span {
+    color: var(--text-secondary, #64748b);
+    font-size: 12px;
+}
+
+.excel-failed-table-wrapper {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.excel-failed-table-wrapper h4 {
+    margin-bottom: 12px;
+}
+
+.excel-failed-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+
+.excel-failed-table th,
+.excel-failed-table td {
+    padding: 12px;
+    border: 1px solid var(--border-color, #e2e8f0);
+    text-align: left;
+}
+
+.excel-failed-table th {
+    background: var(--input-bg, #f8fafc);
+}
+
+.excel-spin {
+    animation: excel-spin 1s linear infinite;
+}
+
+@keyframes excel-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@media (max-width: 900px) {
+    .excel-cards {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 500px) {
+    .excel-card,
+    .excel-results-card {
+        padding: 16px;
+    }
+
+    .excel-date-grid {
+        grid-template-columns: 1fr;
+        gap: 0;
+    }
+
+    .excel-result-stats {
+        flex-wrap: wrap;
+    }
+}
+
+[data-theme="dark"] .excel-card,
+[data-theme="dark"] .excel-results-card {
+    --card-bg: #1e293b;
+    --input-bg: #0f172a;
+    --border-color: #334155;
+    --text-primary: #f1f5f9;
+    --text-secondary: #94a3b8;
+}
+
+[data-theme="dark"] .excel-import-note {
+    background: #172554;
+    color: #bfdbfe;
+}

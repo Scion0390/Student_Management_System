@@ -1,0 +1,885 @@
+
+/* =========================================
+   ATTENDANCE HISTORY - THEME VARIABLES
+========================================= */
+
+.attendance-history-page {
+    --ah-text: var(--teacher-text, #202938);
+    --ah-muted: #8993a4;
+    --ah-surface: #ffffff;
+    --ah-border: #e8edf4;
+    --ah-input-bg: #ffffff;
+    --ah-table-head: #f7f9fc;
+    --ah-row-hover: #f5f8fd;
+    --ah-row-border: #edf0f5;
+
+    --ah-accent-bg: #edf3ff;
+    --ah-accent: #4776d0;
+
+    --ah-present-bg: #e9f8ef;
+    --ah-present-text: #287d49;
+    --ah-present-border: #ccebd6;
+
+    --ah-absent-bg: #fff0f0;
+    --ah-absent-text: #be3d3d;
+    --ah-absent-border: #f7d5d5;
+
+    --ah-late-bg: #fff5e7;
+    --ah-late-text: #a66d1e;
+    --ah-late-border: #f3dfba;
+
+    --ah-leave-bg: #f2edff;
+    --ah-leave-text: #7254b4;
+    --ah-leave-border: #e1d7ff;
+
+    --ah-error-bg: #fff0f0;
+    --ah-error-text: #be3d3d;
+    --ah-error-border: #f7d5d5;
+
+    --ah-success-bg: #eaf8ef;
+    --ah-success-text: #287d49;
+    --ah-success-border: #ccebd6;
+
+    --ah-shadow: 0 3px 12px rgba(0, 0, 0, 0.025);
+
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    padding: 4px;
+    min-width: 0;
+    color: var(--ah-text);
+    color-scheme: light;
+}
+
+/* =========================================
+   DARK MODE
+========================================= */
+
+:is(
+    .dark,
+    .dark-mode,
+    [data-theme="dark"],
+    [data-bs-theme="dark"],
+    .teacher-dashboard.dark
+) .attendance-history-page,
+
+.attendance-history-page:is(
+    .dark,
+    .dark-mode,
+    [data-theme="dark"],
+    [data-bs-theme="dark"]
+) {
+    --ah-text: #e5eaf2;
+    --ah-muted: #a0aec0;
+    --ah-surface: #172234;
+    --ah-border: #304057;
+    --ah-input-bg: #111d2e;
+    --ah-table-head: #202d40;
+    --ah-row-hover: #26364c;
+    --ah-row-border: #2d3b50;
+
+    --ah-accent-bg: #263b5d;
+    --ah-accent: #91baff;
+
+    --ah-present-bg: #1e3b30;
+    --ah-present-text: #91ddb0;
+    --ah-present-border: #315b47;
+
+    --ah-absent-bg: #45262e;
+    --ah-absent-text: #ffaaaa;
+    --ah-absent-border: #69404a;
+
+    --ah-late-bg: #42351e;
+    --ah-late-text: #f6cf80;
+    --ah-late-border: #69532d;
+
+    --ah-leave-bg: #342b4d;
+    --ah-leave-text: #c5b1ff;
+    --ah-leave-border: #51416f;
+
+    --ah-error-bg: #45262e;
+    --ah-error-text: #ffaaaa;
+    --ah-error-border: #69404a;
+
+    --ah-success-bg: #1e3b30;
+    --ah-success-text: #91ddb0;
+    --ah-success-border: #315b47;
+
+    --ah-shadow: 0 3px 12px rgba(0, 0, 0, 0.15);
+
+    color-scheme: dark;
+}
+
+/* =========================================
+   PAGE HEADER
+========================================= */
+
+.attendance-history-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+}
+
+.attendance-history-header h2 {
+    margin: 0 0 7px;
+    font-size: 24px;
+    font-weight: 700;
+    color: var(--ah-text);
+}
+
+.attendance-history-header p {
+    margin: 0;
+    color: var(--ah-muted);
+    font-size: 14px;
+}
+
+/* =========================================
+   REFRESH BUTTON
+========================================= */
+
+.history-refresh-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+
+    min-width: max-content;
+    min-height: 40px;
+    padding: 10px 16px;
+
+    flex-shrink: 0;
+    white-space: nowrap;
+    box-sizing: border-box;
+
+    border: 1px solid var(--ah-border);
+    border-radius: 9px;
+    background: var(--ah-surface);
+    color: var(--ah-text);
+
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.2;
+
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.history-refresh-button svg {
+    flex-shrink: 0;
+}
+
+.history-refresh-button:hover:not(:disabled) {
+    border-color: var(--ah-accent);
+    color: var(--ah-accent);
+}
+
+.history-refresh-button:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+/* =========================================
+   SPIN ANIMATION
+========================================= */
+
+.history-spin {
+    animation: history-spin 1s linear infinite;
+}
+
+@keyframes history-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* =========================================
+   STATISTICS
+========================================= */
+
+.history-stats-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 15px;
+}
+
+.history-stat-card {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    padding: 18px 14px;
+    min-width: 0;
+
+    background: var(--ah-surface);
+    border: 1px solid var(--ah-border);
+    border-radius: 12px;
+    box-shadow: var(--ah-shadow);
+
+    transition: border-color 0.2s ease;
+}
+
+.history-stat-card:hover {
+    border-color: var(--ah-accent);
+}
+
+.history-stat-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 43px;
+    height: 43px;
+
+    flex-shrink: 0;
+    border-radius: 10px;
+}
+
+.history-stat-icon.total {
+    background: var(--ah-accent-bg);
+    color: var(--ah-accent);
+}
+
+.history-stat-icon.present {
+    background: var(--ah-present-bg);
+    color: var(--ah-present-text);
+}
+
+.history-stat-icon.absent {
+    background: var(--ah-absent-bg);
+    color: var(--ah-absent-text);
+}
+
+.history-stat-icon.late {
+    background: var(--ah-late-bg);
+    color: var(--ah-late-text);
+}
+
+.history-stat-icon.leave {
+    background: var(--ah-leave-bg);
+    color: var(--ah-leave-text);
+}
+
+.history-stat-card span {
+    color: var(--ah-muted);
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.history-stat-card h3 {
+    margin: 5px 0 0;
+    color: var(--ah-text);
+    font-size: 23px;
+}
+
+/* =========================================
+   FILTER AND TABLE PANELS
+========================================= */
+
+.history-filter-panel,
+.history-table-panel {
+    padding: 22px;
+    min-width: 0;
+
+    background: var(--ah-surface);
+    border: 1px solid var(--ah-border);
+    border-radius: 13px;
+    box-shadow: var(--ah-shadow);
+}
+
+/* =========================================
+   FILTER HEADING
+========================================= */
+
+.history-filter-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 18px;
+}
+
+.history-filter-heading > div {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+}
+
+.history-filter-heading h3 {
+    margin: 0;
+    font-size: 16px;
+    color: var(--ah-text);
+}
+
+.history-filter-heading svg {
+    color: var(--ah-accent);
+    flex-shrink: 0;
+}
+
+/* =========================================
+   CLEAR FILTER BUTTON
+========================================= */
+
+.history-clear-button {
+    padding: 7px 10px;
+    border: none;
+    border-radius: 6px;
+
+    background: transparent;
+    color: var(--ah-accent);
+
+    font-size: 12px;
+    font-weight: 600;
+
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+
+.history-clear-button:hover {
+    background: var(--ah-accent-bg);
+}
+
+/* =========================================
+   FILTER GRID
+========================================= */
+
+.history-filter-grid {
+    display: grid;
+    grid-template-columns: 1.5fr repeat(3, minmax(130px, 1fr));
+    gap: 13px;
+}
+
+/* =========================================
+   FILTER DROPDOWNS
+========================================= */
+
+.history-filter-grid select,
+.history-date-filter input {
+    width: 100%;
+    min-width: 0;
+    height: 42px;
+    padding: 0 10px;
+    box-sizing: border-box;
+
+    border: 1px solid var(--ah-border);
+    border-radius: 8px;
+    outline: none;
+
+    background: var(--ah-input-bg);
+    color: var(--ah-text);
+
+    font-size: 12px;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.history-filter-grid select:focus,
+.history-date-filter input:focus {
+    border-color: var(--ah-accent);
+    box-shadow: 0 0 0 3px rgba(71, 118, 208, 0.12);
+}
+
+.history-filter-grid select option {
+    background: var(--ah-surface);
+    color: var(--ah-text);
+}
+
+/* =========================================
+   SEARCH
+========================================= */
+
+.history-search {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+
+    min-width: 0;
+    height: 42px;
+    padding: 0 11px;
+    box-sizing: border-box;
+
+    border: 1px solid var(--ah-border);
+    border-radius: 8px;
+
+    background: var(--ah-input-bg);
+    color: var(--ah-muted);
+
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.history-search:focus-within {
+    border-color: var(--ah-accent);
+    box-shadow: 0 0 0 3px rgba(71, 118, 208, 0.12);
+}
+
+.history-search svg {
+    flex-shrink: 0;
+}
+
+.history-search input {
+    width: 100%;
+    min-width: 0;
+    height: 100%;
+
+    border: none;
+    outline: none;
+
+    background: transparent;
+    color: var(--ah-text);
+
+    font-size: 12px;
+}
+
+.history-search input::placeholder {
+    color: var(--ah-muted);
+    opacity: 0.8;
+}
+
+/* =========================================
+   DATE FILTERS
+========================================= */
+
+.history-date-filter {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+}
+
+.history-date-filter label {
+    font-size: 11px;
+    color: var(--ah-muted);
+    font-weight: 600;
+}
+
+.history-date-filter input {
+    color-scheme: inherit;
+}
+
+/* =========================================
+   ALERT MESSAGES
+========================================= */
+
+.history-alert {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+
+    padding: 13px 15px;
+    border-radius: 9px;
+
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.history-alert svg {
+    flex-shrink: 0;
+    margin-top: 1px;
+}
+
+.history-alert.error {
+    background: var(--ah-error-bg);
+    color: var(--ah-error-text);
+    border: 1px solid var(--ah-error-border);
+}
+
+.history-alert.success {
+    background: var(--ah-success-bg);
+    color: var(--ah-success-text);
+    border: 1px solid var(--ah-success-border);
+}
+
+/* =========================================
+   TABLE HEADING
+========================================= */
+
+.history-table-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 18px;
+}
+
+.history-table-heading h3 {
+    margin: 0 0 6px;
+    font-size: 17px;
+    color: var(--ah-text);
+}
+
+.history-table-heading span {
+    font-size: 12px;
+    color: var(--ah-muted);
+}
+
+/* =========================================
+   ATTENDANCE TABLE
+========================================= */
+
+.history-table-wrapper {
+    width: 100%;
+    overflow-x: auto;
+    border-radius: 8px;
+}
+
+.history-table {
+    width: 100%;
+    min-width: 1050px;
+    border-collapse: collapse;
+    text-align: left;
+}
+
+.history-table th {
+    padding: 14px 11px;
+
+    color: var(--ah-muted);
+    background: var(--ah-table-head);
+
+    border-bottom: 1px solid var(--ah-border);
+
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.history-table td {
+    padding: 13px 11px;
+
+    border-bottom: 1px solid var(--ah-row-border);
+
+    color: var(--ah-text);
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.history-table tbody tr {
+    background: var(--ah-surface);
+    transition: background 0.2s ease;
+}
+
+.history-table tbody tr:hover {
+    background: var(--ah-row-hover);
+}
+
+.history-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+/* =========================================
+   STUDENT DETAILS
+========================================= */
+
+.history-student {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+}
+
+.history-avatar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 34px;
+    height: 34px;
+    flex-shrink: 0;
+
+    border-radius: 50%;
+    background: var(--ah-accent-bg);
+    color: var(--ah-accent);
+
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.history-student strong {
+    display: block;
+    color: var(--ah-text);
+    font-size: 12px;
+}
+
+.history-student span {
+    display: block;
+    margin-top: 3px;
+    color: var(--ah-muted);
+    font-size: 10px;
+}
+
+/* =========================================
+   SUBJECT BADGE
+========================================= */
+
+.history-subject {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--ah-accent);
+}
+
+/* =========================================
+   ATTENDANCE STATUS BADGES
+========================================= */
+
+.history-status {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    padding: 6px 9px;
+    border-radius: 6px;
+
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.history-status.present {
+    background: var(--ah-present-bg);
+    color: var(--ah-present-text);
+}
+
+.history-status.absent {
+    background: var(--ah-absent-bg);
+    color: var(--ah-absent-text);
+}
+
+.history-status.late {
+    background: var(--ah-late-bg);
+    color: var(--ah-late-text);
+}
+
+.history-status.leave {
+    background: var(--ah-leave-bg);
+    color: var(--ah-leave-text);
+}
+
+/* =========================================
+   EDIT CONTROLS
+========================================= */
+
+.history-edit-select,
+.history-edit-remarks {
+    height: 34px;
+    padding: 0 8px;
+    box-sizing: border-box;
+
+    border: 1px solid var(--ah-border);
+    border-radius: 6px;
+
+    background: var(--ah-input-bg);
+    color: var(--ah-text);
+
+    font-size: 11px;
+    outline: none;
+}
+
+.history-edit-select {
+    min-width: 100px;
+}
+
+.history-edit-remarks {
+    width: 135px;
+}
+
+.history-edit-select:focus,
+.history-edit-remarks:focus {
+    border-color: var(--ah-accent);
+    box-shadow: 0 0 0 3px rgba(71, 118, 208, 0.12);
+}
+
+.history-edit-select option {
+    background: var(--ah-surface);
+    color: var(--ah-text);
+}
+
+.history-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+/* =========================================
+   ACTION BUTTONS
+========================================= */
+
+.history-edit-button,
+.history-save-button,
+.history-cancel-button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 32px;
+    height: 32px;
+    flex-shrink: 0;
+
+    border-radius: 7px;
+    cursor: pointer;
+
+    transition: all 0.2s ease;
+}
+
+/* EDIT */
+
+.history-edit-button {
+    border: 1px solid var(--ah-accent-bg);
+    background: var(--ah-accent-bg);
+    color: var(--ah-accent);
+}
+
+.history-edit-button:hover:not(:disabled) {
+    border-color: var(--ah-accent);
+}
+
+/* SAVE */
+
+.history-save-button {
+    border: 1px solid var(--ah-present-border);
+    background: var(--ah-present-bg);
+    color: var(--ah-present-text);
+}
+
+.history-save-button:hover:not(:disabled) {
+    filter: brightness(0.95);
+}
+
+/* CANCEL */
+
+.history-cancel-button {
+    border: 1px solid var(--ah-absent-border);
+    background: var(--ah-absent-bg);
+    color: var(--ah-absent-text);
+}
+
+.history-cancel-button:hover:not(:disabled) {
+    filter: brightness(0.95);
+}
+
+/* DISABLED */
+
+.history-edit-button:disabled,
+.history-save-button:disabled,
+.history-cancel-button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* =========================================
+   EMPTY STATE
+========================================= */
+
+.history-empty {
+    padding: 45px 15px !important;
+    text-align: center;
+    color: var(--ah-muted) !important;
+}
+
+.history-empty svg {
+    display: block;
+    margin: 0 auto 10px;
+    color: var(--ah-accent);
+}
+
+.history-empty strong,
+.history-empty span {
+    display: block;
+    margin-top: 7px;
+}
+
+.history-empty strong {
+    color: var(--ah-text);
+    font-size: 13px;
+}
+
+.history-empty span {
+    color: var(--ah-muted);
+    font-size: 12px;
+}
+
+/* =========================================
+   RESPONSIVE DESIGN
+========================================= */
+
+@media (max-width: 1100px) {
+
+    .history-stats-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .history-filter-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+}
+
+@media (max-width: 768px) {
+
+    .attendance-history-header {
+        align-items: flex-start;
+    }
+
+    .history-filter-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .history-filter-panel,
+    .history-table-panel {
+        padding: 15px;
+    }
+
+    .history-table-wrapper {
+        -webkit-overflow-scrolling: touch;
+    }
+
+}
+
+@media (max-width: 480px) {
+
+    .attendance-history-header {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .attendance-history-header h2 {
+        font-size: 20px;
+    }
+
+    .attendance-history-header p {
+        font-size: 12px;
+    }
+
+    .history-refresh-button {
+        padding: 9px 13px;
+        min-height: 38px;
+    }
+
+    .history-stats-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+
+    .history-stat-card {
+        padding: 13px 10px;
+        gap: 9px;
+    }
+
+    .history-stat-icon {
+        width: 36px;
+        height: 36px;
+    }
+
+    .history-stat-card span {
+        font-size: 11px;
+    }
+
+    .history-stat-card h3 {
+        font-size: 20px;
+    }
+
+    .history-filter-panel,
+    .history-table-panel {
+        padding: 13px;
+    }
+
+    .history-filter-heading {
+        align-items: center;
+    }
+
+}
