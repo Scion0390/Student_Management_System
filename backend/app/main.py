@@ -1,12 +1,16 @@
-
-from contextlib import asynccontextmanager
+import os
 from pathlib import Path
+from contextlib import asynccontextmanager
 
+from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
-# Load models so SQLAlchemy relationships and metadata are registered.
+# Load environment variables
+load_dotenv()
+
+# Load models
 from app import models
 
 from app.routers import (
@@ -43,24 +47,48 @@ UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 
 # ==========================================
+# ENVIRONMENT SETTINGS
+# ==========================================
+
+# Frontend URL can contain multiple comma-separated URLs.
+frontend_urls = os.getenv("FRONTEND_URL", "")
+
+if frontend_urls:
+    ALLOWED_ORIGINS = [
+        url.strip().rstrip("/")
+        for url in frontend_urls.split(",")
+        if url.strip()
+    ]
+else:
+    ALLOWED_ORIGINS = [
+        "http://localhost:5173",
+        "http://127.0.0.1:5173"
+    ]
+
+
+# Scheduler can be enabled or disabled through environment variables.
+ENABLE_SCHEDULER = (
+    os.getenv("ENABLE_SCHEDULER", "true").lower() == "true"
+)
+
+
+# ==========================================
 # APPLICATION LIFESPAN
 # ==========================================
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
 
-    # Database migrations are managed through Alembic.
-    # Run: alembic upgrade head
+    if ENABLE_SCHEDULER:
 
-    # Start scheduler only if it is not already running.
-    if not scheduler.running:
-        start_attendance_scheduler()
+        if not scheduler.running:
+            start_attendance_scheduler()
 
     try:
         yield
 
     finally:
-        # Stop scheduler when application shuts down.
+
         if scheduler.running:
             scheduler.shutdown(wait=False)
 
@@ -83,10 +111,7 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://127.0.0.1:5173"
-    ],
+    allow_origins=ALLOWED_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"]
@@ -109,40 +134,21 @@ app.mount(
 # ==========================================
 
 app.include_router(auth.router)
-
 app.include_router(courses.router)
-
 app.include_router(students.router)
-
 app.include_router(subjects.router)
-
 app.include_router(teachers.router)
 
-# Student Attendance Management
 app.include_router(attendance.router)
-
-# Teacher Attendance Reports
 app.include_router(attendance_reports.router)
 
-# Fee Management
 app.include_router(fees.router)
-
-# Timetable Management
 app.include_router(timetable.router)
-
-# Student Documents Management
 app.include_router(student_documents.router)
-
-# Activity Logs Management
 app.include_router(activity_logs.router)
 
-# Examination Management
 app.include_router(examinations.router)
-
-# Examination Results
 app.include_router(exam_result.router)
-
-# Notifications Management
 app.include_router(notifications.router)
 
 
@@ -152,7 +158,6 @@ app.include_router(notifications.router)
 
 @app.get("/")
 def root():
-
     return {
         "message": "Student Management System API is running"
     }
@@ -164,7 +169,6 @@ def root():
 
 @app.get("/health")
 def health_check():
-
     return {
         "status": "healthy"
     }

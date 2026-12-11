@@ -8,3 +8,5 @@ pwdlib[argon2]
 python-jose[cryptography]
 reportlab
 openpyxl
+alembic
+apscheduler>=3.10,<4
