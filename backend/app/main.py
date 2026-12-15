@@ -1,3 +1,4 @@
+
 import os
 from pathlib import Path
 from contextlib import asynccontextmanager
@@ -7,8 +8,10 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
+
 # Load environment variables
 load_dotenv()
+
 
 # Load models
 from app import models
@@ -50,25 +53,37 @@ UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 # ENVIRONMENT SETTINGS
 # ==========================================
 
-# Frontend URL can contain multiple comma-separated URLs.
+ALLOWED_ORIGINS = [
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "https://student-management-system-scion6.vercel.app"
+]
+
+
+# Additional frontend URLs from environment
 frontend_urls = os.getenv("FRONTEND_URL", "")
 
 if frontend_urls:
-    ALLOWED_ORIGINS = [
+
+    ALLOWED_ORIGINS.extend([
         url.strip().rstrip("/")
         for url in frontend_urls.split(",")
         if url.strip()
-    ]
-else:
-    ALLOWED_ORIGINS = [
-        "http://localhost:5173",
-        "http://127.0.0.1:5173"
-    ]
+    ])
 
 
-# Scheduler can be enabled or disabled through environment variables.
+# Remove duplicate origins
+ALLOWED_ORIGINS = list(dict.fromkeys(ALLOWED_ORIGINS))
+
+
+# ==========================================
+# SCHEDULER SETTINGS
+# ==========================================
+
 ENABLE_SCHEDULER = (
-    os.getenv("ENABLE_SCHEDULER", "true").lower() == "true"
+    os.getenv("ENABLE_SCHEDULER", "true")
+    .strip()
+    .lower() == "true"
 )
 
 
@@ -158,6 +173,7 @@ app.include_router(notifications.router)
 
 @app.get("/")
 def root():
+
     return {
         "message": "Student Management System API is running"
     }
@@ -169,6 +185,7 @@ def root():
 
 @app.get("/health")
 def health_check():
+
     return {
         "status": "healthy"
     }
