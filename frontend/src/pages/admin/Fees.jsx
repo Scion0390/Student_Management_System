@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 
 import {
     IndianRupee,
@@ -74,7 +74,18 @@ function getFeeDueDate(fee) {
 }
 
 
+function todayInIndia() {
+    const parts = new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit"
+    }).formatToParts(new Date());
+    const get = (type) => parts.find((part) => part.type === type).value;
+    return `${get("year")}-${get("month")}-${get("day")}`;
+}
+
 function Fees() {
+    const submittingRef = useRef(false);
+    const attemptRef = useRef(null);
+    const [retryPending, setRetryPending] = useState(false);
 
     const [fees, setFees] = useState([]);
 
@@ -103,7 +114,7 @@ function Fees() {
         amount: "",
         payment_mode: "Cash",
         transaction_reference: "",
-        payment_date: new Date().toISOString().slice(0, 10),
+        payment_date: todayInIndia(),
         remarks: ""
     });
 
@@ -267,6 +278,7 @@ function Fees() {
     // ==========================================
 
     const openPaymentModal = (fee, installment) => {
+        if (submittingRef.current || attemptRef.current) return;
 
         setSelectedInstallment({
             fee,
@@ -277,7 +289,7 @@ function Fees() {
             amount: String(installment.remaining_amount),
             payment_mode: "Cash",
             transaction_reference: "",
-            payment_date: new Date().toISOString().slice(0, 10),
+            payment_date: todayInIndia(),
             remarks: ""
         });
 
@@ -293,7 +305,7 @@ function Fees() {
 
     const closePaymentModal = () => {
 
-        if (paymentLoading) return;
+        if (submittingRef.current || attemptRef.current) return;
 
         setSelectedInstallment(null);
         setPaymentError("");
@@ -307,6 +319,7 @@ function Fees() {
 
     const handlePaymentChange = (e) => {
 
+        if (submittingRef.current || attemptRef.current) return;
         const { name, value } = e.target;
 
         setPaymentForm((previous) => ({
@@ -328,7 +341,7 @@ function Fees() {
 
         e.preventDefault();
 
-        if (!selectedInstallment) return;
+        if (!selectedInstallment || submittingRef.current) return;
 
         const amount = Number(paymentForm.amount);
 
@@ -339,9 +352,9 @@ function Fees() {
         const transactionReference =
             paymentForm.transaction_reference.trim();
 
-        if (!Number.isFinite(amount) || amount <= 0) {
+        if (!/^\d+(?:\.\d{1,2})?$/.test(paymentForm.amount) || !Number.isFinite(amount) || amount <= 0 || amount > 99999999.99) {
 
-            setPaymentError("Enter a valid payment amount.");
+            setPaymentError("Enter a positive amount with at most two decimal places.");
             return;
 
         }
@@ -366,51 +379,61 @@ function Fees() {
             return;
         }
 
-        if (!paymentForm.payment_date) {
+        if (!paymentForm.payment_date || (!attemptRef.current && paymentForm.payment_date > todayInIndia())) {
 
-            setPaymentError("Payment date is required.");
+            setPaymentError("Enter a payment date that is not in the future.");
             return;
 
         }
 
+        submittingRef.current = true;
         try {
-
             setPaymentLoading(true);
             setPaymentError("");
 
-            const payload = {
-                amount: amount,
-                payment_mode: paymentForm.payment_mode,
-                transaction_reference: transactionReference || null,
-                payment_date: paymentForm.payment_date,
-                remarks: paymentForm.remarks.trim() || null
-            };
-
+            if (!attemptRef.current) {
+                attemptRef.current = {
+                    installmentId: selectedInstallment.installment.id,
+                    payload: {
+                        amount: paymentForm.amount,
+                        payment_mode: paymentForm.payment_mode,
+                        transaction_reference: transactionReference || null,
+                        payment_date: paymentForm.payment_date,
+                        remarks: paymentForm.remarks.trim() || null,
+                        idempotency_key: crypto.randomUUID()
+                    }
+                };
+            }
+            const attempt = attemptRef.current;
             const response = await API.post(
-                `/fees/installments/${selectedInstallment.installment.id}/pay`,
-                payload
+                `/fees/installments/${attempt.installmentId}/pay`,
+                attempt.payload
             );
-
+            attemptRef.current = null;
+            setRetryPending(false);
             setSelectedInstallment(null);
-
-            setSuccess(
-                response.data.message ||
-                "Payment recorded successfully."
-            );
-
+            setSuccess(response.data.message || "Payment recorded successfully.");
             await fetchFees();
-
         } catch (err) {
-
-            setPaymentError(
-                err.response?.data?.detail ||
-                "Unable to process payment."
-            );
-
+            const status = err.response?.status;
+            const detail = err.response?.data?.detail;
+            const message = typeof detail === "string" ? detail :
+                Array.isArray(detail) ? detail.map((item) => item.msg || "Invalid payment").join("; ") :
+                "Unable to confirm payment.";
+            // Only unlock a definitively rejected first request. After an
+            // uncertain result, retain the original key even on later errors.
+            if (!retryPending && [400, 401, 403, 404, 422].includes(status)) {
+                attemptRef.current = null;
+                setPaymentError(message);
+            } else if (attemptRef.current) {
+                setRetryPending(true);
+                setPaymentError(`${message} Retry the same payment to confirm its result. Do not create a new payment.`);
+            } else {
+                setPaymentError(message);
+            }
         } finally {
-
+            submittingRef.current = false;
             setPaymentLoading(false);
-
         }
 
     };
@@ -1136,7 +1159,7 @@ function Fees() {
                             <button
                                 type="button"
                                 onClick={closePaymentModal}
-                                disabled={paymentLoading}
+                                disabled={paymentLoading || retryPending}
                                 aria-label="Close payment form"
                             >
                                 <X size={21} />
@@ -1194,6 +1217,7 @@ function Fees() {
                                     step="0.01"
                                     value={paymentForm.amount}
                                     onChange={handlePaymentChange}
+                                    disabled={paymentLoading || retryPending}
                                     required
                                 />
 
@@ -1207,6 +1231,7 @@ function Fees() {
                                     name="payment_mode"
                                     value={paymentForm.payment_mode}
                                     onChange={handlePaymentChange}
+                                    disabled={paymentLoading || retryPending}
                                     required
                                 >
                                     <option value="Cash">Cash</option>
@@ -1235,6 +1260,7 @@ function Fees() {
                                     }
                                     value={paymentForm.transaction_reference}
                                     onChange={handlePaymentChange}
+                                    disabled={paymentLoading || retryPending}
                                     maxLength={150}
                                     required={paymentForm.payment_mode !== "Cash"}
                                 />
@@ -1254,8 +1280,10 @@ function Fees() {
                                 <input
                                     type="date"
                                     name="payment_date"
+                                    max={todayInIndia()}
                                     value={paymentForm.payment_date}
                                     onChange={handlePaymentChange}
+                                    disabled={paymentLoading || retryPending}
                                     required
                                 />
 
@@ -1270,7 +1298,9 @@ function Fees() {
                                     placeholder="Optional remarks..."
                                     value={paymentForm.remarks}
                                     onChange={handlePaymentChange}
+                                    disabled={paymentLoading || retryPending}
                                     rows="3"
+                                    maxLength={255}
                                 />
 
                             </label>
@@ -1291,7 +1321,7 @@ function Fees() {
                                     type="button"
                                     className="fees-cancel-btn"
                                     onClick={closePaymentModal}
-                                    disabled={paymentLoading}
+                                    disabled={paymentLoading || retryPending}
                                 >
                                     Cancel
                                 </button>
@@ -1307,7 +1337,7 @@ function Fees() {
 
                                     {paymentLoading
                                         ? "Processing..."
-                                        : "Confirm Payment"
+                                        : retryPending ? "Retry Same Payment" : "Confirm Payment"
                                     }
 
                                 </button>

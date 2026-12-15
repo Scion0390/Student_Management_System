@@ -6,7 +6,8 @@ from sqlalchemy import (
     Date,
     DateTime,
     ForeignKey,
-    CheckConstraint
+    CheckConstraint,
+    UniqueConstraint
 )
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
@@ -26,6 +27,10 @@ class FeePayment(Base):
         CheckConstraint(
             "payment_mode IN ('Cash', 'UPI', 'Bank Transfer', 'Card', 'Cheque')",
             name="check_payment_mode"
+        ),
+        UniqueConstraint(
+            "idempotency_key",
+            name="unique_payment_idempotency_key"
         ),
     )
 
@@ -61,6 +66,12 @@ class FeePayment(Base):
 
     transaction_reference = Column(
         String(150),
+        nullable=True
+    )
+
+    # Prevent duplicate payment requests
+    idempotency_key = Column(
+        String(36),
         nullable=True
     )
 

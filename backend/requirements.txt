@@ -12,3 +12,4 @@ reportlab
 openpyxl
 alembic
 apscheduler>=3.10,<4
+Pillow==13.0.0

@@ -51,3 +51,18 @@ Thumbs.db
 
 # All uploaded files
 **/uploads/
+
+# Backup files
+*.bak
+*.backup
+*.dump
+*.old
+
+# Temporary migration files
+backend/migration_backup/
+backend/migrate_data.py
+
+# Local database testing scripts
+backend/test_db_connection.py
+backend/test_neon_connection.py
+backend/test_concurrent_payment.py

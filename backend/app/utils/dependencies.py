@@ -8,8 +8,16 @@ from app.models.user import User
 from app.utils.security import SECRET_KEY, ALGORITHM
 
 
+# ==========================================
+# SECURITY CONFIGURATION
+# ==========================================
+
 security = HTTPBearer()
 
+
+# ==========================================
+# GET CURRENT AUTHENTICATED USER
+# ==========================================
 
 def get_current_user(
     credentials: HTTPAuthorizationCredentials = Depends(security),
@@ -24,27 +32,43 @@ def get_current_user(
     try:
         token = credentials.credentials
 
+        # Decode and validate JWT token
         payload = jwt.decode(
             token,
             SECRET_KEY,
-            algorithms=[ALGORITHM]
+            algorithms=[ALGORITHM],
+            options={
+                "require_exp": True,
+                "require_sub": True
+            }
         )
 
+        # Extract user ID
         user_id = payload.get("sub")
 
-        if not user_id:
+        if not isinstance(user_id, str) or not user_id.strip():
             raise credentials_exception
 
     except JWTError:
         raise credentials_exception
 
-    user = db.query(User).filter(User.id == user_id).first()
+    # Find user in database
+    user = (
+        db.query(User)
+        .filter(User.id == user_id)
+        .first()
+    )
 
+    # Reject deleted or nonexistent users
     if not user:
         raise credentials_exception
 
     return user
 
+
+# ==========================================
+# CHECK ACTIVE USER
+# ==========================================
 
 def get_current_active_user(
     current_user: User = Depends(get_current_user)
@@ -57,6 +81,10 @@ def get_current_active_user(
 
     return current_user
 
+
+# ==========================================
+# ROLE-BASED ACCESS CONTROL
+# ==========================================
 
 def require_roles(*allowed_roles: str):
 

@@ -1,5 +1,7 @@
-
 import uuid
+import logging
+from io import BytesIO
+from PIL import Image, UnidentifiedImageError
 from pathlib import Path
 from typing import List
 from datetime import date
@@ -36,10 +38,7 @@ from app.schemas.student import (
     StudentResponse
 )
 
-from app.utils.dependencies import (
-    require_roles,
-    get_current_active_user
-)
+from app.utils.dependencies import require_roles
 
 from app.utils.activity_logger import log_activity
 
@@ -66,6 +65,28 @@ ALLOWED_IMAGE_TYPES = {
 }
 
 MAX_IMAGE_SIZE = 5 * 1024 * 1024
+MAX_IMAGE_PIXELS = 16_000_000
+logger = logging.getLogger(__name__)
+
+
+def validate_image(data, content_type):
+    expected = {"image/jpeg": "JPEG", "image/png": "PNG", "image/webp": "WEBP"}[content_type]
+    try:
+        with Image.open(BytesIO(data)) as image:
+            if image.format != expected or image.width * image.height > MAX_IMAGE_PIXELS:
+                raise ValueError("Invalid image format or dimensions")
+            image.verify()
+        with Image.open(BytesIO(data)) as image:
+            image.load()
+    except (UnidentifiedImageError, OSError, ValueError, SyntaxError, Image.DecompressionBombError) as exc:
+        raise HTTPException(status_code=400, detail="Invalid or oversized image") from exc
+
+
+def cleanup_file(path):
+    try:
+        path.unlink(missing_ok=True)
+    except OSError:
+        logger.warning("Unable to remove an uploaded file")
 
 
 # ==========================================
@@ -518,7 +539,7 @@ def create_student(
 )
 def get_students(
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_active_user)
+    current_user: User = Depends(require_roles("admin"))
 ):
 
     students = db.query(Student).filter(
@@ -540,7 +561,7 @@ def get_students(
 @router.get("/teacher/my")
 def get_teacher_students(
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_active_user)
+    current_user: User = Depends(require_roles("teacher"))
 ):
 
     # ======================================
@@ -665,7 +686,7 @@ def get_teacher_students(
 def get_student(
     student_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_active_user)
+    current_user: User = Depends(require_roles("admin"))
 ):
 
     student = db.query(Student).filter(
@@ -697,6 +718,7 @@ def upload_student_profile_image(
 ):
 
     saved_path = None
+    committed = False
 
     try:
 
@@ -735,6 +757,8 @@ def upload_student_profile_image(
                 detail="Image size must not exceed 5 MB"
             )
 
+        validate_image(image_data, file.content_type)
+
         extension = ALLOWED_IMAGE_TYPES[file.content_type]
 
         filename = f"{uuid.uuid4()}{extension}"
@@ -761,6 +785,7 @@ def upload_student_profile_image(
         )
 
         db.commit()
+        committed = True
 
         db.refresh(student)
 
@@ -769,7 +794,7 @@ def upload_student_profile_image(
             old_file = UPLOAD_DIR / Path(old_image).name
 
             if old_file.exists():
-                old_file.unlink()
+                cleanup_file(old_file)
 
         return {
             "message": "Profile picture uploaded successfully",
@@ -780,8 +805,8 @@ def upload_student_profile_image(
 
         db.rollback()
 
-        if saved_path and saved_path.exists():
-            saved_path.unlink()
+        if not committed and saved_path:
+            cleanup_file(saved_path)
 
         raise
 
@@ -789,8 +814,8 @@ def upload_student_profile_image(
 
         db.rollback()
 
-        if saved_path and saved_path.exists():
-            saved_path.unlink()
+        if not committed and saved_path:
+            cleanup_file(saved_path)
 
         raise HTTPException(
             status_code=500,
@@ -1171,7 +1196,7 @@ def delete_student(
             )
 
             if image_path.is_file():
-                image_path.unlink()
+                cleanup_file(image_path)
 
         # ==================================
         # 12. REMOVE DOCUMENT FILES
@@ -1198,7 +1223,7 @@ def delete_student(
                 path.is_relative_to(uploads_root)
                 and path.is_file()
             ):
-                path.unlink()
+                cleanup_file(path)
 
         return {
             "message": (

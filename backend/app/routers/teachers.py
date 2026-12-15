@@ -1,847 +1,267 @@
-
+import logging
 import uuid
+from io import BytesIO
 from pathlib import Path
 from typing import List
 
-from fastapi import (
-    APIRouter,
-    Depends,
-    HTTPException,
-    status,
-    UploadFile,
-    File
-)
-
+from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File
+from PIL import Image, ImageOps, UnidentifiedImageError
 from sqlalchemy.orm import Session, selectinload
 from sqlalchemy.exc import IntegrityError
 
 from app.database.connection import get_db
-
 from app.models.teacher import Teacher
 from app.models.subject import Subject
 from app.models.user import User
 from app.models.timetable import Timetable
 from app.models.teacher_attendance import TeacherAttendance
 from app.models.attendance import Attendance
-
-from app.schemas.teacher import (
-    TeacherCreate,
-    TeacherUpdate,
-    TeacherResponse
-)
-
+from app.schemas.teacher import TeacherCreate, TeacherUpdate, TeacherResponse
 from app.utils.dependencies import require_roles
 from app.utils.security import get_password_hash
 from app.utils.activity_logger import log_activity
 
-
-router = APIRouter(
-    prefix="/teachers",
-    tags=["Teacher Management"]
-)
-
-
-# ==========================================
-# TEACHER PROFILE IMAGE CONFIGURATION
-# ==========================================
-
+router = APIRouter(prefix='/teachers', tags=['Teacher Management'])
+logger = logging.getLogger(__name__)
 BASE_DIR = Path(__file__).resolve().parents[1]
+UPLOAD_DIR = BASE_DIR / 'uploads' / 'teachers'
+UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+MAX_IMAGE_SIZE = 5 * 1024 * 1024
+MAX_IMAGE_PIXELS = 16_000_000
+ALLOWED_IMAGE_TYPES = {'image/jpeg': ('JPEG', '.jpg'), 'image/png': ('PNG', '.png'), 'image/webp': ('WEBP', '.webp')}
 
-UPLOAD_DIR = BASE_DIR / "uploads" / "teachers"
-
-UPLOAD_DIR.mkdir(
-    parents=True,
-    exist_ok=True
-)
-
-ALLOWED_IMAGE_TYPES = [
-    "image/jpeg",
-    "image/png",
-    "image/webp"
-]
-
-MAX_IMAGE_SIZE = 5 * 1024 * 1024  # 5 MB
-
-
-# ==========================================
-# TEACHER RESPONSE HELPER
-# ==========================================
 
 def teacher_response(teacher):
-
-    return {
-        "id": teacher.id,
-        "user_id": teacher.user_id,
-
-        "name": teacher.user.name,
-        "age": teacher.user.age,
-        "email": teacher.user.email,
-
-        "employee_id": teacher.employee_id,
-        "phone": teacher.phone,
-        "qualification": teacher.qualification,
-
-        "is_active": teacher.is_active,
-
-        "subject_ids": [
-            subject.id for subject in teacher.subjects
-        ],
-
-        "profile_image": teacher.profile_image
-    }
+    return dict(id=teacher.id, user_id=teacher.user_id,
+                name=teacher.user.name, age=teacher.user.age, email=teacher.user.email,
+                employee_id=teacher.employee_id, phone=teacher.phone,
+                qualification=teacher.qualification, is_active=teacher.is_active,
+                subject_ids=[s.id for s in teacher.subjects], profile_image=teacher.profile_image)
 
 
-# ==========================================
-# VALIDATE SUBJECTS
-# ==========================================
+def clean_text(value, field, minimum=2):
+    if value is None or len(value.strip()) < minimum:
+        raise HTTPException(400, f'Invalid {field}')
+    return value.strip()
+
 
 def validate_subjects(db, subject_ids):
-
-    subject_ids = list(dict.fromkeys(subject_ids))
-
-    if len(subject_ids) == 0:
-        raise HTTPException(
-            status_code=400,
-            detail="Please assign at least one subject"
-        )
-
-    subjects = db.query(Subject).filter(
-        Subject.id.in_(subject_ids),
-        Subject.is_active == True
-    ).all()
-
+    if not subject_ids:
+        raise HTTPException(400, 'Please assign at least one subject')
+    if len(set(subject_ids)) != len(subject_ids):
+        raise HTTPException(400, 'Duplicate subjects are not allowed')
+    subjects = db.query(Subject).filter(Subject.id.in_(subject_ids), Subject.is_active.is_(True)).all()
     if len(subjects) != len(subject_ids):
-        raise HTTPException(
-            status_code=400,
-            detail="One or more selected subjects are invalid or inactive"
-        )
-
+        raise HTTPException(400, 'One or more selected subjects are invalid or inactive')
     return subjects
 
 
-# ==========================================
-# GET AVAILABLE SUBJECTS
-# ADMIN ONLY
-# ==========================================
-
-@router.get("/subjects/available")
-def get_available_subjects(
-    db: Session = Depends(get_db),
-    current_user: User = Depends(require_roles("admin"))
-):
-
-    subjects = db.query(Subject).filter(
-        Subject.is_active == True
-    ).order_by(
-        Subject.name.asc()
-    ).all()
-
-    return [
-        {
-            "id": subject.id,
-            "name": subject.name,
-            "code": subject.code,
-
-            "course_ids": [
-                course.id for course in subject.courses
-            ],
-
-            "course_names": [
-                course.name for course in subject.courses
-            ]
-        }
-        for subject in subjects
-    ]
+def find_teacher(db, teacher_id, lock=False):
+    query = db.query(Teacher).filter(Teacher.id == teacher_id)
+    if lock:
+        query = query.with_for_update()
+    teacher = query.first()
+    if not teacher:
+        raise HTTPException(404, 'Teacher not found')
+    return teacher
 
 
-# ==========================================
-# CREATE TEACHER
-# ADMIN ONLY
-# ==========================================
-
-@router.post(
-    "/",
-    response_model=TeacherResponse,
-    status_code=status.HTTP_201_CREATED
-)
-def create_teacher(
-    teacher_data: TeacherCreate,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(require_roles("admin"))
-):
-
+def cleanup_image(stored_path):
+    if not stored_path:
+        return
     try:
+        path = (BASE_DIR / stored_path.lstrip('/')).resolve()
+        if path.is_relative_to(UPLOAD_DIR.resolve()) and path.is_file():
+            path.unlink()
+    except (OSError, ValueError):
+        logger.warning('Unable to clean up teacher profile image')
 
-        # CHECK DUPLICATE EMAIL
 
-        existing_user = db.query(User).filter(
-            User.email == str(teacher_data.email).strip().lower()
-        ).first()
+@router.get('/subjects/available')
+def get_available_subjects(db: Session = Depends(get_db), current_user: User = Depends(require_roles('admin'))):
+    subjects = db.query(Subject).options(selectinload(Subject.courses)).filter(Subject.is_active.is_(True)).order_by(Subject.name.asc()).all()
+    return [dict(id=s.id, name=s.name, code=s.code, course_ids=[c.id for c in s.courses], course_names=[c.name for c in s.courses]) for s in subjects]
 
-        if existing_user:
-            raise HTTPException(
-                status_code=400,
-                detail="This email is already registered"
-            )
 
-        # CHECK DUPLICATE EMPLOYEE ID
-
-        existing_teacher = db.query(Teacher).filter(
-            Teacher.employee_id == teacher_data.employee_id.strip()
-        ).first()
-
-        if existing_teacher:
-            raise HTTPException(
-                status_code=400,
-                detail="Employee ID already exists"
-            )
-
-        # VALIDATE SUBJECTS
-
-        subject_ids = list(dict.fromkeys(teacher_data.subject_ids))
-
-        if len(subject_ids) != len(teacher_data.subject_ids):
-            raise HTTPException(
-                status_code=400,
-                detail="Duplicate subjects are not allowed"
-            )
-
-        subjects = validate_subjects(
-            db,
-            subject_ids
-        )
-
-        # CREATE USER ACCOUNT
-
-        new_user = User(
-            name=teacher_data.name.strip(),
-            age=teacher_data.age,
-            email=str(teacher_data.email).strip().lower(),
-            hashed_password=get_password_hash(
-                teacher_data.password
-            ),
-            role="teacher",
-            is_active=True
-        )
-
-        db.add(new_user)
+@router.post('/', response_model=TeacherResponse, status_code=status.HTTP_201_CREATED)
+def create_teacher(teacher_data: TeacherCreate, db: Session = Depends(get_db), current_user: User = Depends(require_roles('admin'))):
+    try:
+        email = str(teacher_data.email).strip().lower()
+        employee_id = clean_text(teacher_data.employee_id, 'employee ID')
+        if db.query(User).filter(User.email == email).first():
+            raise HTTPException(400, 'This email is already registered')
+        if db.query(Teacher).filter(Teacher.employee_id == employee_id).first():
+            raise HTTPException(400, 'Employee ID already exists')
+        subjects = validate_subjects(db, teacher_data.subject_ids)
+        user = User(name=clean_text(teacher_data.name, 'name'), age=teacher_data.age,
+                    email=email, hashed_password=get_password_hash(teacher_data.password), role='teacher', is_active=True)
+        db.add(user)
         db.flush()
-
-        # CREATE TEACHER RECORD
-
-        new_teacher = Teacher(
-            user_id=new_user.id,
-            employee_id=teacher_data.employee_id.strip(),
-            phone=teacher_data.phone.strip(),
-            qualification=teacher_data.qualification.strip(),
-            subjects=subjects,
-            is_active=True
-        )
-
-        db.add(new_teacher)
+        teacher = Teacher(user_id=user.id, employee_id=employee_id,
+                          phone=clean_text(teacher_data.phone, 'phone', 10),
+                          qualification=clean_text(teacher_data.qualification, 'qualification'), subjects=subjects, is_active=True)
+        db.add(teacher)
         db.flush()
-
-        # ACTIVITY LOG
-
-        log_activity(
-            db=db,
-            action="Teacher Added",
-            description=f"{new_user.name} was added successfully.",
-            user_id=current_user.id,
-            entity_type="Teacher",
-            entity_id=new_teacher.id
-        )
-
+        log_activity(db=db, action='Teacher Added', description=f'{user.name} was added successfully.', user_id=current_user.id, entity_type='Teacher', entity_id=teacher.id)
+        result = teacher_response(teacher)
         db.commit()
-        db.refresh(new_teacher)
-
-        return teacher_response(new_teacher)
-
-    except HTTPException:
-        db.rollback()
-        raise
-
+        return result
     except IntegrityError:
         db.rollback()
-
-        raise HTTPException(
-            status_code=400,
-            detail="Unable to add teacher. Please check the details."
-        )
-
+        raise HTTPException(400, 'Unable to add teacher. Please check the details.')
     except Exception:
         db.rollback()
         raise
 
 
-# ==========================================
-# GET ALL TEACHERS
-# ADMIN ONLY
-# RETURNS ACTIVE + INACTIVE TEACHERS
-# ==========================================
-
-@router.get(
-    "/",
-    response_model=List[TeacherResponse]
-)
-def get_teachers(
-    db: Session = Depends(get_db),
-    current_user: User = Depends(require_roles("admin"))
-):
-
-    teachers = db.query(Teacher).join(
-        User,
-        Teacher.user_id == User.id
-    ).order_by(
-        Teacher.id.desc()
-    ).all()
-
-    return [
-        teacher_response(teacher)
-        for teacher in teachers
-    ]
+@router.get('/', response_model=List[TeacherResponse])
+def get_teachers(db: Session = Depends(get_db), current_user: User = Depends(require_roles('admin'))):
+    teachers = db.query(Teacher).options(selectinload(Teacher.user), selectinload(Teacher.subjects)).join(User, Teacher.user_id == User.id).order_by(Teacher.id.desc()).all()
+    return [teacher_response(t) for t in teachers]
 
 
-# ==========================================
-# GET LOGGED-IN TEACHER ASSIGNMENTS
-# TEACHER ONLY
-# DOES NOT REQUIRE A TIMETABLE
-# ==========================================
-
-@router.get("/me/assignments")
-def get_my_assignments(
-    db: Session = Depends(get_db),
-    current_user: User = Depends(require_roles("teacher"))
-):
-
-    teacher = db.query(Teacher).options(
-        selectinload(
-            Teacher.subjects
-        ).selectinload(
-            Subject.courses
-        )
-    ).filter(
-        Teacher.user_id == current_user.id,
-        Teacher.is_active == True
-    ).first()
-
+@router.get('/me/assignments')
+def get_my_assignments(db: Session = Depends(get_db), current_user: User = Depends(require_roles('teacher'))):
+    teacher = db.query(Teacher).options(selectinload(Teacher.subjects).selectinload(Subject.courses)).filter(Teacher.user_id == current_user.id, Teacher.is_active.is_(True)).first()
     if not teacher:
-        raise HTTPException(
-            status_code=404,
-            detail="Teacher profile not found or inactive"
-        )
-
-    # GET ACTIVE ASSIGNED SUBJECTS
-
-    assigned_subjects = sorted(
-        [
-            subject
-            for subject in teacher.subjects
-            if subject.is_active
-        ],
-        key=lambda subject: subject.name.lower()
-    )
-
-    # GET UNIQUE ACTIVE COURSES
-
-    course_map = {}
-
-    for subject in assigned_subjects:
-
-        for course in subject.courses:
-
-            if course.is_active:
-                course_map[course.id] = course
-
-    assigned_courses = sorted(
-        course_map.values(),
-        key=lambda course: course.name.lower()
-    )
-
-    # FORMAT SUBJECT RESPONSE
-
-    subjects_response = []
-
-    for subject in assigned_subjects:
-
-        active_subject_courses = sorted(
-            [
-                course
-                for course in subject.courses
-                if course.is_active
-            ],
-            key=lambda course: course.name.lower()
-        )
-
-        subjects_response.append({
-
-            "id": subject.id,
-            "name": subject.name,
-            "code": subject.code,
-
-            "courses": [
-                {
-                    "id": course.id,
-                    "name": course.name,
-                    "code": course.code
-                }
-                for course in active_subject_courses
-            ]
-
-        })
-
-    # FORMAT COURSE RESPONSE
-
-    courses_response = [
-        {
-            "id": course.id,
-            "name": course.name,
-            "code": course.code
-        }
-        for course in assigned_courses
-    ]
-
-    return {
-
-        "teacher_id": teacher.id,
-
-        # Latest Admin-uploaded teacher profile picture
-        "profile_image": teacher.profile_image,
-
-        "total_subjects": len(subjects_response),
-        "total_courses": len(courses_response),
-
-        "subjects": subjects_response,
-        "courses": courses_response
-
-    }
+        raise HTTPException(404, 'Teacher profile not found or inactive')
+    subjects = sorted([s for s in teacher.subjects if s.is_active], key=lambda s: s.name.lower())
+    course_map = {c.id: c for s in subjects for c in s.courses if c.is_active}
+    def course_response(c):
+        return dict(id=c.id, name=c.name, code=c.code)
+    courses = [course_response(c) for c in sorted(course_map.values(), key=lambda c: c.name.lower())]
+    subject_list = [dict(id=s.id, name=s.name, code=s.code, courses=[course_response(c) for c in sorted([c for c in s.courses if c.is_active], key=lambda c: c.name.lower())]) for s in subjects]
+    return dict(teacher_id=teacher.id, profile_image=teacher.profile_image, total_subjects=len(subject_list), total_courses=len(courses), subjects=subject_list, courses=courses)
 
 
-# ==========================================
-# UPLOAD TEACHER PROFILE IMAGE
-# ADMIN ONLY
-# ==========================================
-
-@router.post("/{teacher_id}/profile-image")
-async def upload_teacher_profile_image(
-    teacher_id: int,
-    file: UploadFile = File(...),
-    db: Session = Depends(get_db),
-    current_user: User = Depends(require_roles("admin"))
-):
-
-    teacher = db.query(Teacher).filter(
-        Teacher.id == teacher_id
-    ).first()
-
-    if not teacher:
-        raise HTTPException(
-            status_code=404,
-            detail="Teacher not found"
-        )
-
-    if file.content_type not in ALLOWED_IMAGE_TYPES:
-        raise HTTPException(
-            status_code=400,
-            detail="Only JPG, PNG and WEBP images are allowed"
-        )
-
-    file_path = None
-
+def validate_image(data, content_type):
+    if content_type not in ALLOWED_IMAGE_TYPES:
+        raise HTTPException(400, 'Only JPG, PNG and WEBP images are allowed')
+    if not data or len(data) > MAX_IMAGE_SIZE:
+        raise HTTPException(400, 'Select an image no larger than 5 MB')
+    expected_format, extension = ALLOWED_IMAGE_TYPES[content_type]
     try:
+        with Image.open(BytesIO(data)) as image:
+            if image.format != expected_format or image.width * image.height > MAX_IMAGE_PIXELS or getattr(image, 'is_animated', False):
+                raise HTTPException(400, 'Invalid image format, animation or resolution (maximum 16 megapixels)')
+            image.verify()
+        with Image.open(BytesIO(data)) as image:
+            image = ImageOps.exif_transpose(image)
+            mode = 'RGBA' if expected_format != 'JPEG' and ('A' in image.getbands() or 'transparency' in image.info) else 'RGB'
+            converted = image.convert(mode)
+            clean = Image.new(mode, converted.size)
+            clean.paste(converted)
+            output = BytesIO()
+            clean.save(output, format=expected_format)
+            result = output.getvalue()
+    except (UnidentifiedImageError, OSError, ValueError, SyntaxError, Image.DecompressionBombError):
+        raise HTTPException(400, 'Invalid or damaged image')
+    if len(result) > MAX_IMAGE_SIZE:
+        raise HTTPException(400, 'Processed image exceeds 5 MB')
+    return result, extension
 
-        # READ IMAGE
 
-        image_data = await file.read()
-
-        if not image_data:
-            raise HTTPException(
-                status_code=400,
-                detail="Please select an image"
-            )
-
-        if len(image_data) > MAX_IMAGE_SIZE:
-            raise HTTPException(
-                status_code=400,
-                detail="Image size must be less than 5 MB"
-            )
-
-        # GENERATE UNIQUE FILENAME
-
-        extension = {
-            "image/jpeg": ".jpg",
-            "image/png": ".png",
-            "image/webp": ".webp"
-        }[file.content_type]
-
-        filename = f"{uuid.uuid4()}{extension}"
-
-        file_path = UPLOAD_DIR / filename
-
-        # GET OLD IMAGE PATH
-
-        old_image_path = None
-
-        if teacher.profile_image:
-
-            old_image_path = (
-                BASE_DIR / teacher.profile_image.lstrip("/")
-            ).resolve()
-
-        # SAVE NEW IMAGE
-
-        file_path.write_bytes(image_data)
-
-        # UPDATE TEACHER DATABASE FIELD
-
-        teacher.profile_image = (
-            f"/uploads/teachers/{filename}"
-        )
-
-        # ACTIVITY LOG
-
-        log_activity(
-            db=db,
-            action="Teacher Profile Image Updated",
-            description=f"{teacher.user.name}'s profile image was updated.",
-            user_id=current_user.id,
-            entity_type="Teacher",
-            entity_id=teacher.id
-        )
-
+@router.post('/{teacher_id}/profile-image')
+def upload_teacher_profile_image(teacher_id: int, file: UploadFile = File(...), db: Session = Depends(get_db), current_user: User = Depends(require_roles('admin'))):
+    stored_path = None
+    commit_started = False
+    try:
+        data, extension = validate_image(file.file.read(MAX_IMAGE_SIZE + 1), file.content_type)
+        teacher = find_teacher(db, teacher_id, lock=True)
+        old_image = teacher.profile_image
+        filename = f'{uuid.uuid4()}{extension}'
+        stored_path = f'/uploads/teachers/{filename}'
+        (UPLOAD_DIR / filename).write_bytes(data)
+        teacher.profile_image = stored_path
+        log_activity(db=db, action='Teacher Profile Image Updated', description=f"{teacher.user.name}'s profile image was updated.", user_id=current_user.id, entity_type='Teacher', entity_id=teacher.id)
+        db.flush()
+        commit_started = True
         db.commit()
-        db.refresh(teacher)
-
-        # DELETE OLD IMAGE AFTER SUCCESSFUL UPDATE
-
-        if old_image_path and old_image_path.exists():
-
-            try:
-                old_image_path.relative_to(UPLOAD_DIR.resolve())
-                old_image_path.unlink()
-
-            except (ValueError, OSError):
-                pass
-
-        return {
-            "message": "Teacher profile image uploaded successfully",
-            "profile_image": teacher.profile_image
-        }
-
     except HTTPException:
         db.rollback()
+        if not commit_started:
+            cleanup_image(stored_path)
         raise
-
     except Exception:
         db.rollback()
-
-        if file_path and file_path.exists():
-            try:
-                file_path.unlink()
-            except OSError:
-                pass
-
-        raise HTTPException(
-            status_code=500,
-            detail="Unable to upload teacher profile image"
-        )
-
+        if not commit_started:
+            cleanup_image(stored_path)
+        logger.warning('Teacher image update failed')
+        raise HTTPException(500, 'Unable to upload teacher profile image')
     finally:
-        await file.close()
+        file.file.close()
+    cleanup_image(old_image)
+    return dict(message='Teacher profile image uploaded successfully', profile_image=stored_path)
 
 
-# ==========================================
-# GET SINGLE TEACHER
-# ADMIN ONLY
-# ==========================================
-
-@router.get(
-    "/{teacher_id}",
-    response_model=TeacherResponse
-)
-def get_teacher(
-    teacher_id: int,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(require_roles("admin"))
-):
-
-    teacher = db.query(Teacher).filter(
-        Teacher.id == teacher_id
-    ).first()
-
-    if not teacher:
-        raise HTTPException(
-            status_code=404,
-            detail="Teacher not found"
-        )
-
-    return teacher_response(teacher)
+@router.get('/{teacher_id}', response_model=TeacherResponse)
+def get_teacher(teacher_id: int, db: Session = Depends(get_db), current_user: User = Depends(require_roles('admin'))):
+    return teacher_response(find_teacher(db, teacher_id))
 
 
-# ==========================================
-# UPDATE TEACHER
-# ADMIN ONLY
-# SUPPORTS AGE UPDATE
-# ==========================================
-
-@router.put(
-    "/{teacher_id}",
-    response_model=TeacherResponse
-)
-def update_teacher(
-    teacher_id: int,
-    teacher_data: TeacherUpdate,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(require_roles("admin"))
-):
-
-    teacher = db.query(Teacher).filter(
-        Teacher.id == teacher_id
-    ).first()
-
-    if not teacher:
-        raise HTTPException(
-            status_code=404,
-            detail="Teacher not found"
-        )
-
-    update_data = teacher_data.model_dump(
-        exclude_unset=True
-    )
-
-    subject_ids = update_data.pop(
-        "subject_ids",
-        None
-    )
-
+@router.put('/{teacher_id}', response_model=TeacherResponse)
+def update_teacher(teacher_id: int, teacher_data: TeacherUpdate, db: Session = Depends(get_db), current_user: User = Depends(require_roles('admin'))):
     try:
-
-        # CHECK EMPLOYEE ID
-
-        if "employee_id" in update_data:
-
-            existing_teacher = db.query(Teacher).filter(
-                Teacher.employee_id == update_data["employee_id"].strip(),
-                Teacher.id != teacher.id
-            ).first()
-
-            if existing_teacher:
-                raise HTTPException(
-                    status_code=400,
-                    detail="Employee ID already exists"
-                )
-
-            update_data["employee_id"] = (
-                update_data["employee_id"].strip()
-            )
-
-        # CLEAN TEXT FIELDS
-
-        for field in ["phone", "qualification"]:
-
-            if field in update_data and update_data[field] is not None:
-                update_data[field] = update_data[field].strip()
-
-        # UPDATE SUBJECTS
-
-        if subject_ids is not None:
-
-            if len(set(subject_ids)) != len(subject_ids):
-                raise HTTPException(
-                    status_code=400,
-                    detail="Duplicate subjects are not allowed"
-                )
-
-            subjects = validate_subjects(
-                db,
-                subject_ids
-            )
-
-            teacher.subjects = subjects
-
-        # UPDATE AGE IN USER TABLE
-
-        if "age" in update_data:
-            teacher.user.age = update_data.pop("age")
-
-        # UPDATE TEACHER AND USER STATUS
-
-        if "is_active" in update_data:
-
-            is_active = update_data.pop("is_active")
-
-            teacher.is_active = is_active
-            teacher.user.is_active = is_active
-
-        # APPLY OTHER UPDATES
-
-        for field, value in update_data.items():
-            setattr(teacher, field, value)
-
-        # ACTIVITY LOG
-
-        log_activity(
-            db=db,
-            action="Teacher Updated",
-            description=f"{teacher.user.name}'s record was updated successfully.",
-            user_id=current_user.id,
-            entity_type="Teacher",
-            entity_id=teacher.id
-        )
-
+        teacher = find_teacher(db, teacher_id, lock=True)
+        data = teacher_data.model_dump(exclude_unset=True)
+        allowed = {'employee_id', 'age', 'phone', 'qualification', 'is_active', 'subject_ids'}
+        if set(data) - allowed:
+            raise HTTPException(400, 'Unsupported update fields')
+        for field, value in data.items():
+            if value is None:
+                raise HTTPException(400, f'{field} cannot be null')
+        if 'employee_id' in data:
+            employee_id = clean_text(data['employee_id'], 'employee ID')
+            if db.query(Teacher).filter(Teacher.employee_id == employee_id, Teacher.id != teacher.id).first():
+                raise HTTPException(400, 'Employee ID already exists')
+            teacher.employee_id = employee_id
+        if 'phone' in data:
+            teacher.phone = clean_text(data['phone'], 'phone', 10)
+        if 'qualification' in data:
+            teacher.qualification = clean_text(data['qualification'], 'qualification')
+        if 'subject_ids' in data:
+            teacher.subjects = validate_subjects(db, data['subject_ids'])
+        if 'age' in data:
+            teacher.user.age = data['age']
+        if 'is_active' in data:
+            teacher.is_active = data['is_active']
+            teacher.user.is_active = data['is_active']
+        log_activity(db=db, action='Teacher Updated', description=f"{teacher.user.name}'s record was updated successfully.", user_id=current_user.id, entity_type='Teacher', entity_id=teacher.id)
+        db.flush()
+        result = teacher_response(teacher)
         db.commit()
-        db.refresh(teacher)
-
-        return teacher_response(teacher)
-
-    except HTTPException:
-        db.rollback()
-        raise
-
+        return result
     except IntegrityError:
         db.rollback()
-
-        raise HTTPException(
-            status_code=400,
-            detail="Unable to update teacher details"
-        )
-
+        raise HTTPException(400, 'Unable to update teacher details')
     except Exception:
         db.rollback()
         raise
 
 
-# ==========================================
-# PERMANENT DELETE TEACHER
-# ADMIN ONLY
-# ==========================================
-
-@router.delete("/{teacher_id}")
-def delete_teacher(
-    teacher_id: int,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(require_roles("admin"))
-):
-
-    teacher = db.query(Teacher).filter(
-        Teacher.id == teacher_id
-    ).first()
-
-    if not teacher:
-        raise HTTPException(
-            status_code=404,
-            detail="Teacher not found"
-        )
-
-    teacher_name = teacher.user.name
-    teacher_image = teacher.profile_image
-
+@router.delete('/{teacher_id}')
+def delete_teacher(teacher_id: int, db: Session = Depends(get_db), current_user: User = Depends(require_roles('admin'))):
     try:
-
-        # 1. CHECK STUDENT ATTENDANCE HISTORY
-
-        attendance_count = db.query(Attendance).filter(
-            Attendance.teacher_id == teacher_id
-        ).count()
-
-        if attendance_count > 0:
-            raise HTTPException(
-                status_code=400,
-                detail=(
-                    "This teacher has student attendance records. "
-                    "Deletion is blocked to preserve attendance history. "
-                    "Reassign those records before deleting the teacher."
-                )
-            )
-
-        # 2. DELETE TEACHER ATTENDANCE
-
-        db.query(TeacherAttendance).filter(
-            TeacherAttendance.teacher_id == teacher_id
-        ).delete(
-            synchronize_session=False
-        )
-
-        # 3. DELETE TIMETABLE RECORDS
-
-        db.query(Timetable).filter(
-            Timetable.teacher_id == teacher_id
-        ).delete(
-            synchronize_session=False
-        )
-
-        # 4. REMOVE SUBJECT ASSOCIATIONS
-
+        teacher = find_teacher(db, teacher_id, lock=True)
+        teacher_name = teacher.user.name
+        teacher_image = teacher.profile_image
+        if db.query(Attendance).filter(Attendance.teacher_id == teacher_id).count() > 0:
+            raise HTTPException(400, 'This teacher has student attendance records. Deletion is blocked to preserve attendance history. Reassign those records before deleting the teacher.')
+        db.query(TeacherAttendance).filter(TeacherAttendance.teacher_id == teacher_id).delete(synchronize_session=False)
+        db.query(Timetable).filter(Timetable.teacher_id == teacher_id).delete(synchronize_session=False)
         teacher.subjects.clear()
-
-        # 5. PRESERVE USER ACCOUNT BUT DISABLE LOGIN
-
         teacher.user.is_active = False
-
-        # 6. ACTIVITY LOG
-
-        log_activity(
-            db=db,
-            action="Teacher Permanently Deleted",
-            description=(
-                f"{teacher_name}'s teacher record was permanently deleted. "
-                "The associated user account was retained and deactivated."
-            ),
-            user_id=current_user.id,
-            entity_type="Teacher",
-            entity_id=teacher_id
-        )
-
-        # 7. PERMANENTLY DELETE TEACHER
-
+        log_activity(db=db, action='Teacher Permanently Deleted', description=f"{teacher_name}'s teacher record was permanently deleted. The associated user account was retained and deactivated.", user_id=current_user.id, entity_type='Teacher', entity_id=teacher_id)
         db.delete(teacher)
-
         db.commit()
-
-        # 8. DELETE PROFILE IMAGE AFTER SUCCESSFUL DATABASE COMMIT
-
-        if teacher_image:
-
-            image_path = (
-                BASE_DIR / teacher_image.lstrip("/")
-            ).resolve()
-
-            upload_root = UPLOAD_DIR.resolve()
-
-            try:
-                image_path.relative_to(upload_root)
-
-                if image_path.is_file():
-                    image_path.unlink()
-
-            except (ValueError, OSError):
-                pass
-
-        return {
-            "message": "Teacher permanently deleted successfully",
-            "teacher_name": teacher_name,
-            "user_account": "Preserved and deactivated"
-        }
-
     except HTTPException:
         db.rollback()
         raise
-
     except IntegrityError:
         db.rollback()
-
-        raise HTTPException(
-            status_code=400,
-            detail=(
-                "Teacher cannot be deleted because other records "
-                "are still linked to this teacher."
-            )
-        )
-
+        raise HTTPException(400, 'Teacher cannot be deleted because other records are still linked to this teacher.')
     except Exception:
         db.rollback()
-
-        raise HTTPException(
-            status_code=500,
-            detail="Unable to permanently delete teacher"
-        )
+        raise HTTPException(500, 'Unable to permanently delete teacher')
+    cleanup_image(teacher_image)
+    return dict(message='Teacher permanently deleted successfully', teacher_name=teacher_name, user_account='Preserved and deactivated')

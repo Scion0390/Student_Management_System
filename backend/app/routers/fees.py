@@ -1,4 +1,5 @@
-from datetime import date
+from datetime import date, datetime, timezone, timedelta
+from uuid import UUID
 from decimal import Decimal
 from io import BytesIO
 from typing import Literal
@@ -15,6 +16,9 @@ from fastapi import (
 )
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.exc import IntegrityError
+from fastapi.routing import APIRoute
+from app.utils.activity_logger import log_activity
 
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_CENTER
@@ -37,7 +41,28 @@ from app.models.student import Student
 from app.utils.dependencies import require_roles
 
 
+class PrivateFeeRoute(APIRoute):
+    def get_route_handler(self):
+        original = super().get_route_handler()
+
+        async def handler(request):
+            try:
+                response = await original(request)
+            except HTTPException as exc:
+                exc.headers = {**(exc.headers or {}), "Cache-Control": "no-store"}
+                raise
+            response.headers["Cache-Control"] = "no-store"
+            return response
+
+        return handler
+
+
+def india_today():
+    return datetime.now(timezone(timedelta(hours=5, minutes=30))).date()
+
+
 router = APIRouter(
+    route_class=PrivateFeeRoute,
     prefix="/fees",
     tags=["Fee Management"]
 )
@@ -49,7 +74,9 @@ router = APIRouter(
 
 class InstallmentPaymentCreate(BaseModel):
 
-    amount: Decimal = Field(gt=0)
+    amount: Decimal = Field(gt=0, max_digits=10, decimal_places=2)
+
+    idempotency_key: UUID
 
     payment_mode: Literal[
         "Cash",
@@ -64,7 +91,7 @@ class InstallmentPaymentCreate(BaseModel):
         max_length=150
     )
 
-    payment_date: date = Field(default_factory=date.today)
+    payment_date: date = Field(default_factory=india_today)
 
     remarks: str | None = Field(
         default=None,
@@ -73,6 +100,9 @@ class InstallmentPaymentCreate(BaseModel):
 
     @model_validator(mode="after")
     def validate_transaction_reference(self):
+
+        if self.payment_date > india_today():
+            raise ValueError("Payment date cannot be in the future.")
 
         reference = self.transaction_reference
 
@@ -166,7 +196,7 @@ def update_installment_status(installment):
 
         installment.status = "Partial"
 
-    elif installment.due_date and installment.due_date < date.today():
+    elif installment.due_date and installment.due_date < india_today():
 
         installment.status = "Overdue"
 
@@ -192,7 +222,7 @@ def update_fee_status(fee):
 
         fee.status = "Partial"
 
-    elif fee.due_date and fee.due_date < date.today():
+    elif fee.due_date and fee.due_date < india_today():
 
         fee.status = "Overdue"
 
@@ -456,202 +486,152 @@ def get_all_fees(
 # PAY INSTALLMENT
 # ==========================================
 
-@router.post("/installments/{installment_id}/pay")
-def pay_installment(
+def payment_response(payment, installment, fee, replayed=False):
+    return {
 
-    installment_id: int,
+        "message": ("Payment already recorded" if replayed else "Installment payment recorded successfully"),
+        "replayed": replayed,
 
-    payment_data: InstallmentPaymentCreate,
+        "payment": {
 
-    db: Session = Depends(get_db),
+            "id": payment.id,
 
-    current_user=Depends(require_roles("admin"))
+            "amount": money(payment.amount),
 
-):
+            "payment_mode": payment.payment_mode,
 
-    try:
+            "payment_date": format_date(payment.payment_date),
 
-        # Lock installment row to prevent concurrent payments
-        installment = (
-            db.query(FeeInstallment)
-            .filter(FeeInstallment.id == installment_id)
-            .with_for_update()
-            .first()
-        )
+            "transaction_reference": payment.transaction_reference,
 
-        if not installment:
+        },
 
-            raise HTTPException(
-                status_code=404,
-                detail="Installment not found"
-            )
+        "installment": {
 
-        # Lock associated fee record
-        fee = (
-            db.query(Fee)
-            .filter(Fee.id == installment.fee_id)
-            .with_for_update()
-            .first()
-        )
+            "id": installment.id,
 
-        if not fee:
+            "paid_amount": money(installment.paid_amount),
 
-            raise HTTPException(
-                status_code=404,
-                detail="Fee record not found"
-            )
+            "remaining_amount": money(installment.remaining_amount),
 
-        student = (
-            db.query(Student)
-            .filter(Student.id == fee.student_id)
-            .first()
-        )
+            "status": installment.status,
 
-        if not student or not student.is_active:
+        },
 
-            raise HTTPException(
-                status_code=404,
-                detail="Active student not found"
-            )
+        "fee": {
 
-        amount = Decimal(str(payment_data.amount))
+            "total_amount": money(fee.total_amount),
 
-        installment_remaining = Decimal(
-            str(installment.remaining_amount)
-        )
+            "paid_amount": money(fee.paid_amount),
 
-        fee_remaining = Decimal(
-            str(fee.remaining_amount)
-        )
+            "remaining_amount": money(fee.remaining_amount),
 
-        # Validate payment amount
-        if amount > installment_remaining:
-
-            raise HTTPException(
-                status_code=400,
-                detail=(
-                    f"Payment exceeds installment remaining amount "
-                    f"of {installment_remaining}"
-                )
-            )
-
-        if amount > fee_remaining:
-
-            raise HTTPException(
-                status_code=400,
-                detail=(
-                    f"Payment exceeds overall fee remaining amount "
-                    f"of {fee_remaining}"
-                )
-            )
-
-        # Cash can have no reference.
-        # All other payment modes require one.
-        transaction_reference = payment_data.transaction_reference
-
-        # Create payment record
-        payment = FeePayment(
-
-            fee_id=fee.id,
-
-            installment_id=installment.id,
-
-            amount=amount,
-
-            payment_mode=payment_data.payment_mode,
-
-            transaction_reference=transaction_reference,
-
-            payment_date=payment_data.payment_date,
-
-            remarks=payment_data.remarks
-
-        )
-
-        db.add(payment)
-
-        # Update installment
-        installment.paid_amount = (
-            Decimal(str(installment.paid_amount or 0)) + amount
-        )
-
-        update_installment_status(installment)
-
-        # Update overall fee
-        fee.paid_amount = (
-            Decimal(str(fee.paid_amount or 0)) + amount
-        )
-
-        update_fee_status(fee)
-
-        if fee.status == "Paid":
-
-            fee.payment_date = payment_data.payment_date
-
-        db.commit()
-
-        db.refresh(fee)
-        db.refresh(payment)
-        db.refresh(installment)
-
-        return {
-
-            "message": "Installment payment recorded successfully",
-
-            "payment": {
-
-                "id": payment.id,
-
-                "amount": money(payment.amount),
-
-                "payment_mode": payment.payment_mode,
-
-                "payment_date": format_date(payment.payment_date),
-
-                "transaction_reference": payment.transaction_reference,
-
-            },
-
-            "installment": {
-
-                "id": installment.id,
-
-                "paid_amount": money(installment.paid_amount),
-
-                "remaining_amount": money(installment.remaining_amount),
-
-                "status": installment.status,
-
-            },
-
-            "fee": {
-
-                "total_amount": money(fee.total_amount),
-
-                "paid_amount": money(fee.paid_amount),
-
-                "remaining_amount": money(fee.remaining_amount),
-
-                "status": fee.status,
-
-            }
+            "status": fee.status,
 
         }
 
-    except HTTPException:
+    }
 
+
+def find_replayed_payment(db, installment_id, data):
+    payment = db.query(FeePayment).filter_by(
+        idempotency_key=str(data.idempotency_key)
+    ).first()
+    if payment is None:
+        return None
+    if (payment.installment_id != installment_id
+            or payment.amount != data.amount
+            or payment.payment_mode != data.payment_mode
+            or payment.transaction_reference != data.transaction_reference
+            or payment.payment_date != data.payment_date
+            or payment.remarks != data.remarks):
+        raise HTTPException(409, "Idempotency key already used for a different payment")
+    return payment_response(payment, payment.installment, payment.fee, replayed=True)
+
+
+@router.post("/installments/{installment_id}/pay")
+def pay_installment(
+    installment_id: int,
+    payment_data: InstallmentPaymentCreate,
+    db: Session = Depends(get_db),
+    current_user=Depends(require_roles("admin"))
+):
+    try:
+        replay = find_replayed_payment(db, installment_id, payment_data)
+        if replay is not None:
+            return replay
+
+        # Discover parent IDs without locking child rows first.
+        ids = (db.query(FeeInstallment.fee_id, Fee.student_id)
+               .join(Fee, Fee.id == FeeInstallment.fee_id)
+               .filter(FeeInstallment.id == installment_id).first())
+        if ids is None:
+            raise HTTPException(404, "Installment not found")
+        student = (db.query(Student).filter(Student.id == ids.student_id)
+                   .with_for_update().first())
+        if student is None:
+            raise HTTPException(404, "Student not found")
+        fee = (db.query(Fee).filter(Fee.id == ids.fee_id,
+                                  Fee.student_id == student.id)
+               .with_for_update().first())
+        if fee is None:
+            raise HTTPException(404, "Fee record not found")
+        installment = (db.query(FeeInstallment)
+                       .filter(FeeInstallment.id == installment_id,
+                               FeeInstallment.fee_id == fee.id)
+                       .with_for_update().first())
+        if installment is None:
+            raise HTTPException(404, "Installment not found")
+
+        # Recheck after waiting for locks, before checking remaining balance.
+        replay = find_replayed_payment(db, installment_id, payment_data)
+        if replay is not None:
+            return replay
+        if not student.is_active:
+            raise HTTPException(404, "Active student not found")
+        amount = payment_data.amount
+        if amount > installment.remaining_amount:
+            raise HTTPException(400, f"Payment exceeds installment remaining amount of {installment.remaining_amount}")
+        if amount > fee.remaining_amount:
+            raise HTTPException(400, f"Payment exceeds overall fee remaining amount of {fee.remaining_amount}")
+
+        payment = FeePayment(
+            fee_id=fee.id,
+            installment_id=installment.id,
+            amount=amount,
+            payment_mode=payment_data.payment_mode,
+            transaction_reference=payment_data.transaction_reference,
+            idempotency_key=str(payment_data.idempotency_key),
+            payment_date=payment_data.payment_date,
+            remarks=payment_data.remarks,
+        )
+        db.add(payment)
+        installment.paid_amount += amount
+        fee.paid_amount += amount
+        update_installment_status(installment)
+        update_fee_status(fee)
+        if fee.status == "Paid":
+            fee.payment_date = payment_data.payment_date
+        db.flush()
+        log_activity(db, action="CREATE", description="Installment payment recorded",
+                     user_id=current_user.id, entity_type="fee_payment",
+                     entity_id=str(payment.id))
+        result = payment_response(payment, installment, fee)
+        db.commit()
+        return result
+    except HTTPException:
         db.rollback()
         raise
-
-    except Exception:
-
+    except IntegrityError as exc:
         db.rollback()
-
-        raise HTTPException(
-            status_code=500,
-            detail="Unable to process installment payment"
-        )
-
+        if getattr(getattr(exc.orig, "diag", None), "constraint_name", None) == "unique_payment_idempotency_key":
+            replay = find_replayed_payment(db, installment_id, payment_data)
+            if replay is not None:
+                return replay
+        raise HTTPException(409, "Payment conflicts with existing database records") from None
+    except Exception:
+        db.rollback()
+        raise HTTPException(500, "Unable to process installment payment") from None
 
 
 # ==========================================
@@ -980,6 +960,12 @@ def export_fee_payment_report_excel(
             row["installment_id"],
             row["remarks"],
         ])
+
+    # Force exported strings to literal text, never spreadsheet formulas.
+    for row in payments_sheet.iter_rows():
+        for cell in row:
+            if isinstance(cell.value, str):
+                cell.data_type = "s"
 
     header_fill = PatternFill("solid", fgColor="1E3A8A")
     for sheet in [summary_sheet, payments_sheet]:
