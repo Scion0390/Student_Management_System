@@ -2,7 +2,6 @@ import uuid
 import logging
 from io import BytesIO
 from PIL import Image, UnidentifiedImageError
-from pathlib import Path
 from typing import List
 from datetime import date
 from decimal import Decimal, ROUND_DOWN
@@ -41,6 +40,9 @@ from app.schemas.student import (
 from app.utils.dependencies import require_roles
 
 from app.utils.activity_logger import log_activity
+from app.utils.storage import (
+    STUDENTS_BUCKET, DOCUMENTS_BUCKET, upload_file, get_signed_url, delete_file
+)
 
 
 router = APIRouter(
@@ -53,10 +55,7 @@ router = APIRouter(
 # PROFILE IMAGE STORAGE
 # ==========================================
 
-BASE_DIR = Path(__file__).resolve().parents[1]
 
-UPLOAD_DIR = BASE_DIR / "uploads" / "students"
-UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 ALLOWED_IMAGE_TYPES = {
     "image/jpeg": ".jpg",
@@ -82,11 +81,34 @@ def validate_image(data, content_type):
         raise HTTPException(status_code=400, detail="Invalid or oversized image") from exc
 
 
-def cleanup_file(path):
+# Keep existing database paths; store only the filename in the bucket.
+def student_image_key(path):
+    prefix = "/uploads/students/"
+    if not path or not path.startswith(prefix):
+        return None
+    key = path[len(prefix):]
+    if not key or key in {".", ".."} or "/" in key or "\\" in key:
+        return None
+    return key
+
+
+def student_image_url(path):
+    key = student_image_key(path)
+    if not key:
+        return None
     try:
-        path.unlink(missing_ok=True)
-    except OSError:
-        logger.warning("Unable to remove an uploaded file")
+        return get_signed_url(STUDENTS_BUCKET, key)
+    except Exception:
+        logger.warning("Unable to sign student profile image")
+        return None
+
+
+def cleanup_cloud_image(key):
+    if key:
+        try:
+            delete_file(STUDENTS_BUCKET, key)
+        except Exception:
+            logger.warning("Unable to remove cloud student image")
 
 
 # ==========================================
@@ -150,7 +172,7 @@ def student_response(student):
             subject.id for subject in student.subjects
         ],
         "admission_amount": student.admission_amount,
-        "profile_image": student.profile_image
+        "profile_image": student_image_url(student.profile_image)
     }
 
 
@@ -668,7 +690,7 @@ def get_teacher_students(
                 for subject in student_subjects
             ],
 
-            "profile_image": student.profile_image
+            "profile_image": student_image_url(student.profile_image)
 
         })
 
@@ -717,7 +739,7 @@ def upload_student_profile_image(
     current_user: User = Depends(require_roles("admin"))
 ):
 
-    saved_path = None
+    saved_key = None
     committed = False
 
     try:
@@ -725,7 +747,7 @@ def upload_student_profile_image(
         student = db.query(Student).filter(
             Student.id == student_id,
             Student.is_active == True
-        ).first()
+        ).with_for_update().first()
 
         if not student:
 
@@ -763,10 +785,8 @@ def upload_student_profile_image(
 
         filename = f"{uuid.uuid4()}{extension}"
 
-        saved_path = UPLOAD_DIR / filename
-
-        with open(saved_path, "wb") as image_file:
-            image_file.write(image_data)
+        saved_key = filename
+        upload_file(STUDENTS_BUCKET, saved_key, image_data, file.content_type)
 
         old_image = student.profile_image
 
@@ -789,24 +809,19 @@ def upload_student_profile_image(
 
         db.refresh(student)
 
-        if old_image:
-
-            old_file = UPLOAD_DIR / Path(old_image).name
-
-            if old_file.exists():
-                cleanup_file(old_file)
+        cleanup_cloud_image(student_image_key(old_image))
 
         return {
             "message": "Profile picture uploaded successfully",
-            "profile_image": student.profile_image
+            "profile_image": student_image_url(student.profile_image)
         }
 
     except HTTPException:
 
         db.rollback()
 
-        if not committed and saved_path:
-            cleanup_file(saved_path)
+        if not committed and saved_key:
+            cleanup_cloud_image(saved_key)
 
         raise
 
@@ -814,8 +829,8 @@ def upload_student_profile_image(
 
         db.rollback()
 
-        if not committed and saved_path:
-            cleanup_file(saved_path)
+        if not committed and saved_key:
+            cleanup_cloud_image(saved_key)
 
         raise HTTPException(
             status_code=500,
@@ -881,6 +896,9 @@ def update_student(
                     "Use the fee payment section."
                 )
             )
+
+    # Image references may only be changed by the dedicated upload endpoint.
+    update_data.pop("profile_image", None)
 
     subject_ids = update_data.pop(
         "subject_ids",
@@ -1056,7 +1074,7 @@ def delete_student(
     student = db.query(Student).filter(
         Student.id == student_id,
         Student.is_active == True
-    ).first()
+    ).with_for_update().first()
 
     if not student:
 
@@ -1078,7 +1096,7 @@ def delete_student(
 
         documents = db.query(StudentDocument).filter(
             StudentDocument.student_id == student.id
-        ).all()
+        ).with_for_update().all()
 
         document_paths = [
             document.file_path
@@ -1185,53 +1203,6 @@ def delete_student(
 
         db.commit()
 
-        # ==================================
-        # 11. REMOVE PROFILE IMAGE
-        # ==================================
-
-        if student_image:
-
-            image_path = (
-                UPLOAD_DIR / Path(student_image).name
-            )
-
-            if image_path.is_file():
-                cleanup_file(image_path)
-
-        # ==================================
-        # 12. REMOVE DOCUMENT FILES
-        # ==================================
-
-        uploads_root = (
-            BASE_DIR / "uploads"
-        ).resolve()
-
-        for stored_path in document_paths:
-
-            path = Path(stored_path)
-
-            if not path.is_absolute():
-
-                path = (
-                    BASE_DIR
-                    / str(stored_path).lstrip("/\\")
-                )
-
-            path = path.resolve()
-
-            if (
-                path.is_relative_to(uploads_root)
-                and path.is_file()
-            ):
-                cleanup_file(path)
-
-        return {
-            "message": (
-                f"Student '{student_name}' and all associated "
-                "records were permanently deleted."
-            )
-        }
-
     except HTTPException:
 
         db.rollback()
@@ -1250,3 +1221,35 @@ def delete_student(
             status_code=500,
             detail="Unable to permanently delete student"
         )
+
+    # Database deletion succeeded. Never roll it back or report it as failed
+    # because a separate storage cleanup operation fails.
+    cleanup_required = False
+    references = [(STUDENTS_BUCKET, student_image, "/uploads/students/")]
+    references.extend(
+        (DOCUMENTS_BUCKET, path, "/uploads/student_documents/")
+        for path in set(document_paths)
+    )
+
+    for bucket, path, prefix in references:
+        if not path:
+            continue
+        key = path[len(prefix):] if isinstance(path, str) and path.startswith(prefix) else ""
+        if not key or key in {".", ".."} or "/" in key or "\\" in key:
+            cleanup_required = True
+            logger.warning("Invalid stored file reference during student cleanup")
+            continue
+        try:
+            delete_file(bucket, key)
+        except Exception:
+            cleanup_required = True
+            logger.warning("Cloud file cleanup failed after student deletion")
+
+    return {
+        "message": (
+            "Student records permanently deleted, but cloud file cleanup requires attention."
+            if cleanup_required else
+            f"Student '{student_name}' and all associated records were permanently deleted."
+        ),
+        "file_cleanup_required": cleanup_required,
+    }

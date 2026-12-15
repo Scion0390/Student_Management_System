@@ -301,6 +301,15 @@ function Documents() {
 
         }
 
+        const extension = `.${form.file.name.split(".").pop().toLowerCase()}`;
+        const allowed = options.allowed_extensions?.length
+            ? options.allowed_extensions
+            : [".pdf", ".jpg", ".jpeg", ".png", ".webp", ".docx"];
+        if (!allowed.includes(extension) || !form.file.size) {
+            setError("Select a non-empty file with an allowed extension.");
+            return;
+        }
+
         const maxBytes =
             Number(options.max_file_size_mb || 10) *
             1024 * 1024;
@@ -375,62 +384,51 @@ function Documents() {
     // ==========================================
 
     const downloadBlob = async (document, mode) => {
-
+        setError("");
+        setSuccess("");
+        // Open synchronously to avoid popup blockers after the API request.
+        const preview = mode === "view" ? window.open("about:blank", "_blank") : null;
+        if (mode === "view" && !preview) {
+            setError("Allow popups for this site to preview documents.");
+            return;
+        }
+        if (preview) preview.opener = null;
+        let blobUrl;
         try {
-
             const response = await API.get(
                 `/student-documents/${document.id}/${mode}`,
-                {
-                    responseType: "blob"
-                }
+                { responseType: "blob" }
             );
-
-            const blobUrl = window.URL.createObjectURL(
-                response.data
-            );
-
-            if (mode === "view") {
-
-                window.open(
-                    blobUrl,
-                    "_blank",
-                    "noopener,noreferrer"
-                );
-
-                setTimeout(() => {
-                    window.URL.revokeObjectURL(blobUrl);
-                }, 60000);
-
+            if (mode === "view" && !["application/pdf", "image/jpeg", "image/png", "image/webp"].includes(response.data.type.split(";")[0])) {
+                throw new Error("This file cannot be previewed. Please download it.");
+            }
+            blobUrl = URL.createObjectURL(response.data);
+            if (preview) {
+                if (preview.closed) throw new Error("Preview window was closed.");
+                preview.location.replace(blobUrl);
             } else {
-
                 const link = window.document.createElement("a");
-
                 link.href = blobUrl;
-
-                link.download =
-                    document.original_filename ||
-                    "student-document";
-
+                link.download = document.original_filename || "student-document";
                 window.document.body.appendChild(link);
-
                 link.click();
                 link.remove();
-
-                window.URL.revokeObjectURL(blobUrl);
-
             }
-
+            const url = blobUrl;
+            setTimeout(() => URL.revokeObjectURL(url), 60000);
         } catch (err) {
-
-            setError(
-                err.response?.data?.detail ||
-                "Unable to open this document."
-            );
-
+            if (preview && !preview.closed) preview.close();
+            if (blobUrl) URL.revokeObjectURL(blobUrl);
+            let detail = err.response?.data?.detail;
+            if (err.response?.data instanceof Blob) {
+                try {
+                    detail = JSON.parse(await err.response.data.text()).detail;
+                } catch { /* Non-JSON error response */ }
+            }
+            setError(typeof detail === "string" ? detail :
+                (err.response ? "Unable to open this document." : err.message || "Unable to open this document."));
         }
-
     };
-
 
     // ==========================================
     // DELETE DOCUMENT
@@ -458,13 +456,17 @@ function Documents() {
 
         try {
 
-            await API.delete(
+            const response = await API.delete(
                 `/student-documents/${documentToDelete.id}`
             );
 
             setDocumentToDelete(null);
 
-            setSuccess("Document permanently deleted.");
+            if (response.data?.file_cleanup_required) {
+                setError("Document record deleted, but storage cleanup is still required. Contact the administrator.");
+            } else {
+                setSuccess("Document permanently deleted.");
+            }
 
             await fetchDocuments();
 

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import {
     User,
@@ -16,25 +16,20 @@ import {
     Upload
 } from "lucide-react";
 
-import API from "../../services/api";
+import API, { API_ORIGIN } from "../../services/api";
 import "./ProfileSettings.css";
 
 
-const API_ORIGIN = (
-    API.defaults.baseURL || "http://127.0.0.1:8000"
-).replace(/\/$/, "");
-
-
 const getImageUrl = (path) => {
-    if (!path) return "";
-
-    if (/^https?:\/\//i.test(path)) {
-        return path;
-    }
-
-    return `${API_ORIGIN}${path.startsWith("/") ? "" : "/"}${path}`;
+    if (typeof path !== "string") return "";
+    if (/^https?:\/\//i.test(path)) return path;
+    return path.startsWith("/uploads/") ? `${API_ORIGIN}${path}` : "";
 };
 
+function getStoredUser() {
+    try { return JSON.parse(localStorage.getItem("user") || "{}") || {}; }
+    catch { return {}; }
+}
 
 function ProfileSettings({ onProfileUpdated }) {
 
@@ -52,7 +47,10 @@ function ProfileSettings({ onProfileUpdated }) {
     });
 
     const [profileImage, setProfileImage] = useState("");
-    const [imagePreview, setImagePreview] = useState("");
+    const [failedImage, setFailedImage] = useState(null);
+    const imageVersion = useRef(0);
+    const callbackRef = useRef(onProfileUpdated);
+    useEffect(() => { callbackRef.current = onProfileUpdated; }, [onProfileUpdated]);
 
     const [passwords, setPasswords] = useState({
         current_password: "",
@@ -97,18 +95,14 @@ function ProfileSettings({ onProfileUpdated }) {
             });
 
             setProfileImage(data.profile_image || "");
+            setFailedImage(null);
 
-            const updatedUser = {
-                ...JSON.parse(localStorage.getItem("user") || "{}"),
-                ...data
-            };
+            const updatedUser = { ...getStoredUser(), ...data };
+        const cachedUser = { ...updatedUser };
+        delete cachedUser.profile_image;
+        localStorage.setItem("user", JSON.stringify(cachedUser));
 
-            localStorage.setItem(
-                "user",
-                JSON.stringify(updatedUser)
-            );
-
-            onProfileUpdated?.(updatedUser);
+            callbackRef.current?.(updatedUser);
 
         } catch (error) {
             setProfileError(
@@ -154,18 +148,41 @@ function ProfileSettings({ onProfileUpdated }) {
 
     const updateLocalUser = (data) => {
 
-        const updatedUser = {
-            ...JSON.parse(localStorage.getItem("user") || "{}"),
-            ...data
-        };
+        const updatedUser = { ...getStoredUser(), ...data };
+        const cachedUser = { ...updatedUser };
+        delete cachedUser.profile_image;
+        localStorage.setItem("user", JSON.stringify(cachedUser));
 
-        localStorage.setItem(
-            "user",
-            JSON.stringify(updatedUser)
-        );
-
-        onProfileUpdated?.(updatedUser);
+        callbackRef.current?.(updatedUser);
     };
+
+    // Refresh signed URLs without overwriting unsaved form inputs.
+    useEffect(() => {
+        if (loading || uploadingImage || removingImage || saving) return;
+        let cancelled = false;
+        let pending = false;
+        const refreshImage = async () => {
+            if (pending || document.visibilityState !== "visible") return;
+            pending = true;
+            const version = imageVersion.current;
+            try {
+                const { data } = await API.get("/auth/me");
+                if (cancelled || version !== imageVersion.current) return;
+                setProfileImage(data.profile_image || "");
+                setFailedImage(null);
+                updateLocalUser(data);
+            } catch {
+                // Keep the current image if a background refresh fails.
+            } finally { pending = false; }
+        };
+        const timer = window.setInterval(refreshImage, 600000);
+        document.addEventListener("visibilitychange", refreshImage);
+        return () => {
+            cancelled = true;
+            window.clearInterval(timer);
+            document.removeEventListener("visibilitychange", refreshImage);
+        };
+    }, [loading, uploadingImage, removingImage, saving]);
 
     // ==========================================
     // UPLOAD PROFILE PICTURE
@@ -203,6 +220,7 @@ function ProfileSettings({ onProfileUpdated }) {
             return;
         }
 
+        imageVersion.current++;
         setUploadingImage(true);
 
         try {
@@ -219,6 +237,7 @@ function ProfileSettings({ onProfileUpdated }) {
             const data = response.data;
 
             setProfileImage(data.profile_image || "");
+            setFailedImage(null);
 
             updateLocalUser(data);
 
@@ -254,6 +273,7 @@ function ProfileSettings({ onProfileUpdated }) {
 
         setImageError("");
         setImageMessage("");
+        imageVersion.current++;
         setRemovingImage(true);
 
         try {
@@ -265,7 +285,7 @@ function ProfileSettings({ onProfileUpdated }) {
             const data = response.data;
 
             setProfileImage("");
-            setImagePreview("");
+            setFailedImage(null);
 
             updateLocalUser(data);
 
@@ -317,6 +337,7 @@ function ProfileSettings({ onProfileUpdated }) {
             return;
         }
 
+        imageVersion.current++;
         setSaving(true);
 
         try {
@@ -334,16 +355,13 @@ function ProfileSettings({ onProfileUpdated }) {
 
             const data = response.data;
 
-            const updatedUser = {
-                ...JSON.parse(localStorage.getItem("user") || "{}"),
-                ...data
-            };
+            const updatedUser = { ...getStoredUser(), ...data };
+        const cachedUser = { ...updatedUser };
+        delete cachedUser.profile_image;
+        localStorage.setItem("user", JSON.stringify(cachedUser));
 
-            localStorage.setItem(
-                "user",
-                JSON.stringify(updatedUser)
-            );
-
+            setProfileImage(data.profile_image || "");
+            setFailedImage(null);
             setProfile({
                 name: data.name,
                 email: data.email,
@@ -355,7 +373,7 @@ function ProfileSettings({ onProfileUpdated }) {
                 age: data.age
             }));
 
-            onProfileUpdated?.(updatedUser);
+            callbackRef.current?.(updatedUser);
 
             setProfileMessage(
                 "Profile updated successfully."
@@ -514,15 +532,13 @@ function ProfileSettings({ onProfileUpdated }) {
 
                     <div className="profile-picture-preview">
 
-                        {imagePreview || profileImage ? (
+                        {getImageUrl(profileImage) && failedImage !== profileImage ? (
 
                             <img
-                                src={
-                                    imagePreview ||
-                                    getImageUrl(profileImage)
-                                }
+                                src={getImageUrl(profileImage)}
                                 alt="Admin profile"
-                                onError={() => setImagePreview("")}
+                                referrerPolicy="no-referrer"
+                                onError={() => setFailedImage(profileImage)}
                             />
 
                         ) : (

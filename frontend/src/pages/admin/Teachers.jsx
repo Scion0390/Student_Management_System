@@ -13,8 +13,17 @@ import {
     Camera
 } from "lucide-react";
 
-import API from "../../services/api";
+import API, { API_ORIGIN } from "../../services/api";
 import "./Teachers.css";
+
+function TeacherAvatar({ src, alt, size }) {
+    const [failed, setFailed] = useState(false);
+    useEffect(() => setFailed(false), [src]);
+    return src && !failed ? (
+        <img src={src} alt={alt} referrerPolicy="no-referrer"
+            onError={() => setFailed(true)} />
+    ) : <UserRound size={size} />;
+}
 
 function Teachers({ onTeachersChange }) {
 
@@ -56,30 +65,46 @@ function Teachers({ onTeachersChange }) {
 
     // IMAGE URL
     const getImageUrl = (imagePath) => {
-
-        if (!imagePath) return "";
-
-        const path = String(imagePath).trim().replace(/\\/g, "/");
-
-        // Already a complete URL
-        if (
-            path.startsWith("http://") ||
-            path.startsWith("https://")
-        ) {
-            return path;
-        }
-
-        // Backend API base URL
-        const baseURL = (API.defaults.baseURL || "")
-            .replace(/\/+$/, "");
-
-        // Remove extra leading slashes
-        const cleanPath = path.replace(/^\/+/, "");
-
-        if (!cleanPath) return "";
-
-        return `${baseURL}/${cleanPath}`;
+        if (typeof imagePath !== "string") return "";
+        if (/^https?:\/\//i.test(imagePath)) return imagePath;
+        if (imagePath.startsWith("/uploads/")) return `${API_ORIGIN}${imagePath}`;
+        return "";
     };
+
+    useEffect(() => {
+        return () => {
+            if (profilePreview.startsWith("blob:")) URL.revokeObjectURL(profilePreview);
+        };
+    }, [profilePreview]);
+
+    // Refresh temporary image URLs without resetting forms or filters.
+    useEffect(() => {
+        let active = true;
+        let pending = false;
+        const refresh = async () => {
+            if (pending || document.hidden) return;
+            pending = true;
+            try {
+                const response = await API.get("/teachers/");
+                const records = Array.isArray(response.data) ? response.data : response.data?.data;
+                if (!active || !Array.isArray(records)) return;
+                const images = new Map(records.map(t => [t.id, t.profile_image]));
+                const update = t => t && images.has(t.id) ? { ...t, profile_image: images.get(t.id) } : t;
+                setTeachers(previous => previous.map(update));
+                setEditingTeacher(update);
+                setSelectedTeacher(update);
+            } catch {
+                // Keep current images; manual refresh remains available.
+            } finally { pending = false; }
+        };
+        const timer = window.setInterval(refresh, 10 * 60 * 1000);
+        document.addEventListener("visibilitychange", refresh);
+        return () => {
+            active = false;
+            window.clearInterval(timer);
+            document.removeEventListener("visibilitychange", refresh);
+        };
+    }, []);
 
 
     // FORMAT API ERRORS
@@ -399,6 +424,7 @@ function Teachers({ onTeachersChange }) {
                 );
 
                 teacherId = response.data.id;
+                setEditingTeacher(response.data);
             }
 
             // UPLOAD SELECTED PROFILE IMAGE
@@ -457,7 +483,7 @@ function Teachers({ onTeachersChange }) {
             setError("");
             setSuccess("");
 
-            await API.delete(`/teachers/${teacherToDeactivate.id}`);
+            await API.put(`/teachers/${teacherToDeactivate.id}`, { is_active: false });
 
             setTeacherToDeactivate(null);
 
@@ -690,25 +716,7 @@ function Teachers({ onTeachersChange }) {
                                         <td>
                                             <div className="teacher-table-avatar">
 
-                                                {teacher.profile_image ? (
-
-                                                    <img
-                                                        src={getImageUrl(teacher.profile_image)}
-                                                        alt={teacher.name}
-                                                        onError={(e) => {
-                                                            console.error(
-                                                                "Teacher image failed to load:",
-                                                                e.currentTarget.src
-                                                            );
-                                                            e.currentTarget.style.display = "none";
-                                                        }}
-                                                    />
-
-                                                ) : (
-
-                                                    <UserRound size={22} />
-
-                                                )}
+                                                <TeacherAvatar src={getImageUrl(teacher.profile_image)} alt={teacher.name} size={22} />
 
                                             </div>
                                         </td>
@@ -854,32 +862,7 @@ function Teachers({ onTeachersChange }) {
 
                                 <div className="teacher-profile-preview">
 
-                                    {profilePreview ? (
-
-                                        <img
-                                            src={profilePreview}
-                                            alt="Selected profile"
-                                        />
-
-                                    ) : editingTeacher?.profile_image ? (
-
-                                        <img
-                                            src={getImageUrl(editingTeacher.profile_image)}
-                                            alt={editingTeacher.name}
-                                            onError={(e) => {
-                                                console.error(
-                                                    "Teacher image failed to load:",
-                                                    e.currentTarget.src
-                                                );
-                                                e.currentTarget.style.display = "none";
-                                            }}
-                                        />
-
-                                    ) : (
-
-                                        <UserRound size={38} />
-
-                                    )}
+                                    <TeacherAvatar src={profilePreview || getImageUrl(editingTeacher?.profile_image)} alt={editingTeacher?.name || "Selected profile"} size={38} />
 
                                 </div>
 
@@ -1190,25 +1173,7 @@ function Teachers({ onTeachersChange }) {
 
                             <div className="teachers-details-avatar">
 
-                                {selectedTeacher.profile_image ? (
-
-                                    <img
-                                        src={getImageUrl(selectedTeacher.profile_image)}
-                                        alt={selectedTeacher.name}
-                                        onError={(e) => {
-                                            console.error(
-                                                "Teacher image failed to load:",
-                                                e.currentTarget.src
-                                            );
-                                            e.currentTarget.style.display = "none";
-                                        }}
-                                    />
-
-                                ) : (
-
-                                    <UserRound size={40} />
-
-                                )}
+                                <TeacherAvatar src={getImageUrl(selectedTeacher.profile_image)} alt={selectedTeacher.name} size={40} />
 
                             </div>
 

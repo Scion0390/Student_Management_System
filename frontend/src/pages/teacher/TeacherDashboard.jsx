@@ -18,7 +18,7 @@ import {
     School
 } from "lucide-react";
 
-import API from "../../services/api";
+import API, { API_ORIGIN } from "../../services/api";
 
 import ProfileSettings from "./ProfileSettings";
 import MyStudents from "./MyStudents";
@@ -103,11 +103,23 @@ function getStoredUser() {
 }
 
 
+function persistUser(user) {
+    const { profile_image, ...storedUser } = user;
+    localStorage.setItem("user", JSON.stringify(storedUser));
+}
+
+function TeacherAvatar({ src, name }) {
+    const [failed, setFailed] = useState(false);
+    if (!src || failed) return name?.charAt(0).toUpperCase() || "T";
+    return <img src={src} alt="Teacher Profile" referrerPolicy="no-referrer" onError={() => setFailed(true)} />;
+}
+
 function TeacherDashboard() {
 
     const [activePage, setActivePage] = useState("Dashboard");
 
     const [user, setUser] = useState(getStoredUser);
+    const [teacherImage, setTeacherImage] = useState(null);
 
     const [darkMode, setDarkMode] = useState(
         localStorage.getItem("sms_dark_mode") === "true"
@@ -151,18 +163,12 @@ function TeacherDashboard() {
     // PROFILE IMAGE URL
     // =====================================
 
-    const profileImage =
-        typeof user.profile_image === "string"
-            ? user.profile_image
+    const profileImage = typeof teacherImage === "string" ? teacherImage.trim() : "";
+    const profileImageUrl = /^https?:\/\//i.test(profileImage)
+        ? profileImage
+        : profileImage.startsWith("/uploads/")
+            ? `${API_ORIGIN}${profileImage}`
             : null;
-
-    const profileImageUrl = profileImage
-        ? (
-            profileImage.startsWith("http")
-                ? profileImage
-                : `http://127.0.0.1:8000${profileImage}`
-        )
-        : null;
 
 
     // =====================================
@@ -217,17 +223,7 @@ function TeacherDashboard() {
 
             const responseData = results[0].value.data;
 
-            console.log(
-                "TIMETABLE API RESPONSE:",
-                responseData
-            );
-
             const timetableRecords = normalizeList(responseData);
-
-            console.log(
-                "NORMALIZED TIMETABLE:",
-                timetableRecords
-            );
 
             setTimetable(timetableRecords);
 
@@ -254,11 +250,6 @@ function TeacherDashboard() {
         if (results[1].status === "fulfilled") {
 
             const responseData = results[1].value.data;
-
-            console.log(
-                "ATTENDANCE API RESPONSE:",
-                responseData
-            );
 
             setAttendance(
                 normalizeList(responseData)
@@ -288,11 +279,6 @@ function TeacherDashboard() {
 
             const responseData = results[2].value.data;
 
-            console.log(
-                "PROFILE API RESPONSE:",
-                responseData
-            );
-
             const profileData =
                 responseData?.user ??
                 responseData?.data ??
@@ -305,10 +291,7 @@ function TeacherDashboard() {
                 ...profileData
             };
 
-            localStorage.setItem(
-                "user",
-                JSON.stringify(updatedUser)
-            );
+            persistUser(updatedUser);
 
             setUser(updatedUser);
 
@@ -334,11 +317,6 @@ function TeacherDashboard() {
 
             const data = results[3].value.data;
 
-            console.log(
-                "TEACHER ASSIGNMENTS:",
-                data
-            );
-
             // Update assignment counts
 
             setAssignmentStats({
@@ -353,21 +331,8 @@ function TeacherDashboard() {
 
             });
 
-            // Update the latest Admin-uploaded image
-
-            const previousUser = getStoredUser();
-
-            const updatedUser = {
-                ...previousUser,
-                profile_image: data?.profile_image ?? null
-            };
-
-            localStorage.setItem(
-                "user",
-                JSON.stringify(updatedUser)
-            );
-
-            setUser(updatedUser);
+            // Keep temporary signed URLs in memory only.
+            setTeacherImage(data?.profile_image ?? null);
 
         } else {
 
@@ -411,6 +376,31 @@ function TeacherDashboard() {
 
         fetchDashboardData();
 
+    }, []);
+
+    // Refresh the private image before the 15-minute URL expires.
+    useEffect(() => {
+        let active = true;
+        let pending = false;
+        const refreshImage = async () => {
+            if (pending) return;
+            pending = true;
+            try {
+                const { data } = await API.get("/teachers/me/assignments");
+                if (active) setTeacherImage(data?.profile_image ?? null);
+            } catch {
+                // Keep the last image on temporary network failures.
+            } finally {
+                pending = false;
+            }
+        };
+        const timer = window.setInterval(refreshImage, 10 * 60 * 1000);
+        window.addEventListener("focus", refreshImage);
+        return () => {
+            active = false;
+            window.clearInterval(timer);
+            window.removeEventListener("focus", refreshImage);
+        };
     }, []);
 
 
@@ -785,10 +775,7 @@ function TeacherDashboard() {
                                     ...updatedProfile
                                 };
 
-                                localStorage.setItem(
-                                    "user",
-                                    JSON.stringify(updatedUser)
-                                );
+                                persistUser(updatedUser);
 
                                 return updatedUser;
 
@@ -979,19 +966,7 @@ function TeacherDashboard() {
 
                             <div className="teacher-user-avatar">
 
-                                {profileImageUrl ? (
-
-                                    <img
-                                        src={profileImageUrl}
-                                        alt="Teacher Profile"
-                                        key={profileImageUrl}
-                                    />
-
-                                ) : (
-
-                                    user.name?.charAt(0).toUpperCase() || "T"
-
-                                )}
+                                <TeacherAvatar key={profileImageUrl || "empty"} src={profileImageUrl} name={user.name} />
 
                             </div>
 

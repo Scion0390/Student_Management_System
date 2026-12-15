@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
     GraduationCap,
@@ -42,7 +42,7 @@ import ActivityLogs from "./ActivityLogs";
 import Courses from "../../components/courses/Courses";
 import CourseSeats from "../../components/courses/CourseSeats";
 
-import API from "../../services/api";
+import API, { API_ORIGIN } from "../../services/api";
 
 import "./AdminDashboard.css";
 
@@ -51,19 +51,23 @@ import "./AdminDashboard.css";
 // PROFILE IMAGE URL
 // ==========================================
 
-const API_ORIGIN = (
-    API.defaults.baseURL || "http://127.0.0.1:8000"
-).replace(/\/$/, "");
-
 const getAdminProfileImage = (path) => {
-    if (!path) return "";
-
-    if (/^https?:\/\//i.test(path)) {
-        return path;
-    }
-
-    return `${API_ORIGIN}${path.startsWith("/") ? "" : "/"}${path}`;
+    if (typeof path !== "string") return "";
+    if (/^https?:\/\//i.test(path)) return path;
+    return path.startsWith("/uploads/") ? `${API_ORIGIN}${path}` : "";
 };
+
+function persistUser(data) {
+    const { profile_image, ...safeUser } = data;
+    localStorage.setItem("user", JSON.stringify(safeUser));
+}
+
+function AdminAvatar({ src, name }) {
+    const [failed, setFailed] = useState(false);
+    if (!src || failed) return name?.charAt(0).toUpperCase() || "A";
+    return <img src={src} alt="Admin Profile" referrerPolicy="no-referrer"
+        onError={() => setFailed(true)} />;
+}
 
 
 // ==========================================
@@ -156,9 +160,40 @@ function AdminDashboard() {
     const [activeCourses, setActiveCourses] = useState(0);
     const [availableSeats, setAvailableSeats] = useState(0);
 
-    const [user, setUser] = useState(() =>
-        JSON.parse(localStorage.getItem("user") || "{}")
-    );
+    const [user, setUser] = useState(() => {
+        try {
+            const { profile_image, ...stored } = JSON.parse(localStorage.getItem("user") || "{}");
+            return stored;
+        } catch { return {}; }
+    });
+    const profileRevision = useRef(0);
+
+    useEffect(() => {
+        let active = true;
+        let pending = false;
+        const refreshProfile = async () => {
+            if (pending) return;
+            pending = true;
+            const revision = profileRevision.current;
+            try {
+                const { data } = await API.get("/auth/me");
+                if (active && revision === profileRevision.current) {
+                    setUser(data);
+                    persistUser(data);
+                }
+            } catch {
+                // Keep the last successful profile on transient errors.
+            } finally { pending = false; }
+        };
+        refreshProfile();
+        const timer = window.setInterval(refreshProfile, 600000);
+        window.addEventListener("focus", refreshProfile);
+        return () => {
+            active = false;
+            window.clearInterval(timer);
+            window.removeEventListener("focus", refreshProfile);
+        };
+    }, []);
 
     // Recent activities
     const [recentActivities, setRecentActivities] = useState([]);
@@ -432,14 +467,9 @@ function AdminDashboard() {
 
 
     const handleProfileUpdated = (updatedUser) => {
-
+        profileRevision.current += 1;
         setUser(updatedUser);
-
-        localStorage.setItem(
-            "user",
-            JSON.stringify(updatedUser)
-        );
-
+        persistUser(updatedUser);
     };
 
 
@@ -629,21 +659,11 @@ function AdminDashboard() {
 
                             <div className="admin-user-avatar">
 
-                                {user.profile_image ? (
-
-                                    <img
-                                        src={getAdminProfileImage(user.profile_image)}
-                                        alt="Admin Profile"
-                                        onError={(e) => {
-                                            e.currentTarget.style.display = "none";
-                                        }}
-                                    />
-
-                                ) : (
-
-                                    user.name?.charAt(0).toUpperCase() || "A"
-
-                                )}
+                                <AdminAvatar
+                                    key={getAdminProfileImage(user.profile_image)}
+                                    src={getAdminProfileImage(user.profile_image)}
+                                    name={user.name}
+                                />
 
                             </div>
 

@@ -1,4 +1,7 @@
+import logging
 from pathlib import Path
+from urllib.parse import quote
+from starlette.concurrency import run_in_threadpool
 from uuid import uuid4
 from typing import Optional
 
@@ -12,7 +15,8 @@ from fastapi import (
     UploadFile,
     status,
 )
-from fastapi.responses import FileResponse
+from fastapi.responses import Response
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy import or_
 from sqlalchemy.orm import Session, joinedload
 
@@ -22,6 +26,7 @@ from app.models.student_document import StudentDocument
 from app.models.user import User
 from app.utils.dependencies import require_roles
 from app.utils.activity_logger import log_activity
+from app.utils.storage import DOCUMENTS_BUCKET, upload_file, download_file, delete_file
 
 
 router = APIRouter(
@@ -29,9 +34,7 @@ router = APIRouter(
     tags=["Student Documents"],
 )
 
-APP_DIR = Path(__file__).resolve().parents[1]
-UPLOAD_DIR = APP_DIR / "uploads" / "student_documents"
-UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+logger = logging.getLogger(__name__)
 
 MAX_FILE_SIZE = 10 * 1024 * 1024  # 10 MB
 
@@ -114,72 +117,66 @@ def clean_original_filename(filename: Optional[str]) -> str:
 # SAVE UPLOADED FILE
 # ==========================================
 
+MEDIA_TYPES = {
+    ".pdf": "application/pdf", ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg", ".png": "image/png",
+    ".webp": "image/webp",
+    ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+}
+
+
+def get_document_key(file_path: str) -> str:
+    prefix = "/uploads/student_documents/"
+    if not isinstance(file_path, str) or not file_path.startswith(prefix):
+        raise HTTPException(400, "Invalid document file path.")
+    key = file_path[len(prefix):]
+    if not key or key in {".", ".."} or "/" in key or chr(92) in key:
+        raise HTTPException(400, "Invalid document file path.")
+    return key
+
+
+def cleanup_document(key: str) -> bool:
+    try:
+        delete_file(DOCUMENTS_BUCKET, key)
+        return True
+    except Exception:
+        logger.warning("Document storage cleanup failed")
+        return False
+
+
 async def save_uploaded_file(file: UploadFile):
-
-    original_filename = clean_original_filename(file.filename)
-    extension = Path(original_filename).suffix.lower()
-
-    if extension not in ALLOWED_EXTENSIONS:
-        raise HTTPException(
-            status_code=400,
-            detail="Allowed files: PDF, JPG, JPEG, PNG, WEBP and DOCX."
-        )
-
-    file_data = await file.read()
-
-    if not file_data:
-        raise HTTPException(
-            status_code=400,
-            detail="The selected file is empty."
-        )
-
-    if len(file_data) > MAX_FILE_SIZE:
-        raise HTTPException(
-            status_code=400,
-            detail="File size must not exceed 10 MB."
-        )
-
-    stored_filename = f"{uuid4()}{extension}"
-
-    destination = UPLOAD_DIR / stored_filename
-
-    destination.write_bytes(file_data)
-
-    return {
-        "original_filename": original_filename,
-        "file_path": f"/uploads/student_documents/{stored_filename}",
-        "file_size": len(file_data),
-        "absolute_path": destination,
-    }
+    try:
+        original_filename = clean_original_filename(file.filename)
+        extension = Path(original_filename).suffix.lower()
+        if extension not in ALLOWED_EXTENSIONS:
+            raise HTTPException(400, "Allowed files: PDF, JPG, JPEG, PNG, WEBP and DOCX.")
+        file_data = await file.read(MAX_FILE_SIZE + 1)
+        if not file_data:
+            raise HTTPException(400, "The selected file is empty.")
+        if len(file_data) > MAX_FILE_SIZE:
+            raise HTTPException(400, "File size must not exceed 10 MB.")
+        key = f"{uuid4()}{extension}"
+        try:
+            await run_in_threadpool(upload_file, DOCUMENTS_BUCKET, key, file_data, MEDIA_TYPES[extension])
+        except Exception:
+            logger.warning("Document upload failed")
+            raise HTTPException(502, "Unable to upload document to storage.")
+        return {
+            "original_filename": original_filename,
+            "file_path": f"/uploads/student_documents/{key}",
+            "file_size": len(file_data),
+            "key": key,
+        }
+    finally:
+        await file.close()
 
 
-# ==========================================
-# GET SAFE FILE PATH
-# ==========================================
-
-def get_safe_file_path(file_path: str) -> Path:
-
-    filename = Path(
-        file_path.replace("\\", "/")
-    ).name
-
-    if not filename:
-        raise HTTPException(
-            status_code=404,
-            detail="Document file was not found."
-        )
-
-    upload_root = UPLOAD_DIR.resolve()
-    safe_path = (upload_root / filename).resolve()
-
-    # Ensure the resolved path stays inside UPLOAD_DIR.
-    if not safe_path.is_relative_to(upload_root):
-        raise HTTPException(
-            status_code=400,
-            detail="Invalid document file path."
-        )
-
-    return safe_path
+def read_document(key: str) -> bytes:
+    try:
+        return download_file(DOCUMENTS_BUCKET, key)
+    except Exception:
+        logger.warning("Document storage read failed")
+        raise HTTPException(502, "Document unavailable in storage.")
 
 
 # ==========================================
@@ -279,6 +276,7 @@ async def upload_student_document(
         file_size=saved_file["file_size"],
     )
 
+    commit_started = False
     try:
         db.add(document)
         db.flush()
@@ -295,6 +293,7 @@ async def upload_student_document(
             entity_id=document.id,
         )
 
+        commit_started = True
         db.commit()
         db.refresh(document)
 
@@ -303,9 +302,8 @@ async def upload_student_document(
     except Exception:
         db.rollback()
 
-        saved_file["absolute_path"].unlink(
-            missing_ok=True
-        )
+        if not commit_started:
+            cleanup_document(saved_file["key"])
 
         raise
 
@@ -453,40 +451,15 @@ def view_student_document(
             detail="Document not found."
         )
 
-    file_path = get_safe_file_path(
-        document.file_path
-    )
-
-    if not file_path.is_file():
-        raise HTTPException(
-            status_code=404,
-            detail="Document file is missing."
-        )
-
-    media_types = {
-        ".pdf": "application/pdf",
-        ".jpg": "image/jpeg",
-        ".jpeg": "image/jpeg",
-        ".png": "image/png",
-        ".webp": "image/webp",
-    }
-
-    media_type = media_types.get(
-        file_path.suffix.lower()
-    )
-
-    if not media_type:
-        raise HTTPException(
-            status_code=415,
-            detail="This file cannot be previewed. Please download it."
-        )
-
-    return FileResponse(
-        path=str(file_path),
-        media_type=media_type,
-        headers={
-            "Content-Disposition": "inline"
-        },
+    key = get_document_key(document.file_path)
+    extension = Path(key).suffix.lower()
+    media_type = MEDIA_TYPES.get(extension)
+    if not media_type or extension == ".docx":
+        raise HTTPException(415, "This file cannot be previewed. Please download it.")
+    return Response(
+        content=read_document(key), media_type=media_type,
+        headers={"Content-Disposition": "inline", "Cache-Control": "private, no-store",
+                 "X-Content-Type-Options": "nosniff"},
     )
 
 
@@ -511,20 +484,12 @@ def download_student_document(
             detail="Document not found."
         )
 
-    file_path = get_safe_file_path(
-        document.file_path
-    )
-
-    if not file_path.is_file():
-        raise HTTPException(
-            status_code=404,
-            detail="Document file is missing."
-        )
-
-    return FileResponse(
-        path=str(file_path),
-        filename=document.original_filename,
-        media_type="application/octet-stream",
+    key = get_document_key(document.file_path)
+    filename = quote(document.original_filename, safe="")
+    return Response(
+        content=read_document(key), media_type="application/octet-stream",
+        headers={"Content-Disposition": f"attachment; filename*=UTF-8''{filename}",
+                 "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"},
     )
 
 
@@ -546,7 +511,7 @@ async def update_student_document(
 
     document = db.query(StudentDocument).filter(
         StudentDocument.id == document_id
-    ).first()
+    ).with_for_update().first()
 
     if not document:
         raise HTTPException(
@@ -574,11 +539,9 @@ async def update_student_document(
             detail="Active student not found."
         )
 
+    old_key = get_document_key(document.file_path)
     saved_file = await save_uploaded_file(file)
-
-    old_file_path = get_safe_file_path(
-        document.file_path
-    )
+    commit_started = False
 
     try:
         document.student_id = student_id
@@ -605,20 +568,20 @@ async def update_student_document(
             entity_id=document.id,
         )
 
+        commit_started = True
         db.commit()
         db.refresh(document)
 
-        if old_file_path != saved_file["absolute_path"]:
-            old_file_path.unlink(missing_ok=True)
+        if old_key != saved_file["key"]:
+            cleanup_document(old_key)
 
         return format_document(document)
 
     except Exception:
         db.rollback()
 
-        saved_file["absolute_path"].unlink(
-            missing_ok=True
-        )
+        if not commit_started:
+            cleanup_document(saved_file["key"])
 
         raise
 
@@ -636,7 +599,7 @@ def delete_student_document(
 
     document = db.query(StudentDocument).filter(
         StudentDocument.id == document_id
-    ).first()
+    ).with_for_update().first()
 
     if not document:
         raise HTTPException(
@@ -644,9 +607,7 @@ def delete_student_document(
             detail="Document not found."
         )
 
-    old_file_path = get_safe_file_path(
-        document.file_path
-    )
+    old_key = get_document_key(document.file_path)
 
     document_title = document.document_title
 
@@ -695,10 +656,7 @@ def delete_student_document(
         )
 
     # Delete the physical file only after the database commit succeeds.
-    try:
-        old_file_path.unlink(missing_ok=True)
-
-    except OSError:
+    if not cleanup_document(old_key):
         # The database record is already deleted.
         # Return a warning so the remaining file can be cleaned up.
         return {

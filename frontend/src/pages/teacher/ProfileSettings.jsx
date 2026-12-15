@@ -13,37 +13,30 @@ import {
     Camera
 } from "lucide-react";
 
-import API from "../../services/api";
+import API, { API_ORIGIN } from "../../services/api";
 
 import "./ProfileSettings.css";
 
 
-const API_ORIGIN = (API.defaults.baseURL || "").replace(/\/+$/, "");
 
 
 // =====================================
 // GET PROFILE IMAGE URL
 // =====================================
 
-function getImageUrl(image, version) {
-
-    if (!image) return "";
-
-    const imageUrl = image.startsWith("http")
-        ? image
-        : `${API_ORIGIN}${image.startsWith("/") ? image : `/${image}`}`;
-
-    // Avoid stale browser cache for locally stored images
-    if (image.startsWith("http")) {
-        return imageUrl;
-    }
-
-    const separator = imageUrl.includes("?") ? "&" : "?";
-
-    return `${imageUrl}${separator}v=${version}`;
-
+function getImageUrl(image) {
+    if (typeof image !== "string") return "";
+    if (/^https?:\/\//i.test(image)) return image;
+    return image.startsWith("/uploads/") ? `${API_ORIGIN}${image}` : "";
 }
 
+function ProfileAvatar({ src, name }) {
+    const [failed, setFailed] = useState(false);
+    return src && !failed ? (
+        <img src={src} alt="Teacher profile" referrerPolicy="no-referrer"
+            onError={() => setFailed(true)} />
+    ) : <span>{name?.charAt(0).toUpperCase() || "T"}</span>;
+}
 
 // =====================================
 // MAIN COMPONENT
@@ -65,9 +58,7 @@ function ProfileSettings() {
 
     const [profileImage, setProfileImage] = useState("");
 
-    const [imageVersion, setImageVersion] = useState(
-        Date.now()
-    );
+
 
     const [loading, setLoading] = useState(true);
 
@@ -167,7 +158,7 @@ function ProfileSettings() {
             setProfileImage(latestProfileImage);
 
             // Refresh image URL to prevent browser cache issues
-            setImageVersion(Date.now());
+
 
 
             // =================================
@@ -193,12 +184,12 @@ function ProfileSettings() {
 
                 ...storedUser,
 
-                ...data,
-
-                profile_image: latestProfileImage
+                ...data
 
             };
 
+
+            delete updatedUser.profile_image;
 
             localStorage.setItem(
                 "user",
@@ -236,7 +227,28 @@ function ProfileSettings() {
     useEffect(() => {
 
         fetchProfile();
-
+        let active = true;
+        let pending = false;
+        const refreshImage = async () => {
+            if (pending) return;
+            pending = true;
+            try {
+                const [teacher, user] = await Promise.allSettled([
+                    API.get("/teachers/me/assignments"), API.get("/auth/me")
+                ]);
+                if (active && teacher.status === "fulfilled") {
+                    setProfileImage(teacher.value.data?.profile_image ||
+                        (user.status === "fulfilled" ? user.value.data?.profile_image : "") || "");
+                }
+            } finally { pending = false; }
+        };
+        const timer = window.setInterval(refreshImage, 600000);
+        window.addEventListener("focus", refreshImage);
+        return () => {
+            active = false;
+            window.clearInterval(timer);
+            window.removeEventListener("focus", refreshImage);
+        };
     }, []);
 
 
@@ -395,35 +407,7 @@ function ProfileSettings() {
 
                     <div className="profile-picture-preview">
 
-                        {profileImage ? (
-
-                            <img
-                                src={getImageUrl(
-                                    profileImage,
-                                    imageVersion
-                                )}
-                                alt="Teacher profile"
-                                onError={(e) => {
-
-                                    console.error(
-                                        "Unable to load teacher profile image:",
-                                        profileImage
-                                    );
-
-                                    e.currentTarget.style.display = "none";
-
-                                }}
-                            />
-
-                        ) : (
-
-                            <span>
-
-                                {profile.name?.charAt(0).toUpperCase() || "T"}
-
-                            </span>
-
-                        )}
+                        <ProfileAvatar key={profileImage} src={getImageUrl(profileImage)} name={profile.name} />
 
                     </div>
 

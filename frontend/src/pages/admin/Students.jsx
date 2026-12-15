@@ -16,6 +16,13 @@ import {
 import API, { API_ORIGIN } from "../../services/api";
 import "./Students.css";
 
+function ProfileImage({ src, alt, fallback }) {
+    const [failed, setFailed] = useState(false);
+    useEffect(() => setFailed(false), [src]);
+    if (!src || failed) return fallback;
+    return <img src={src} alt={alt} referrerPolicy="no-referrer" onError={() => setFailed(true)} />;
+}
+
 function Students({ onStudentsChange }) {
 
     const [students, setStudents] = useState([]);
@@ -47,6 +54,12 @@ function Students({ onStudentsChange }) {
     const [profileFile, setProfileFile] = useState(null);
     const [profilePreview, setProfilePreview] = useState("");
 
+    useEffect(() => {
+        return () => {
+            if (profilePreview.startsWith("blob:")) URL.revokeObjectURL(profilePreview);
+        };
+    }, [profilePreview]);
+
     const [error, setError] = useState("");
     const [success, setSuccess] = useState("");
 
@@ -74,13 +87,11 @@ function Students({ onStudentsChange }) {
     // =====================================
 
     const getImageUrl = (image) => {
-
-        if (!image) return "";
-
-        if (image.startsWith("http")) return image;
-
-        return `${API_ORIGIN}${image}`;
-
+        if (typeof image !== "string" || !image.trim()) return "";
+        const value = image.trim();
+        if (/^https?:\/\//i.test(value)) return value;
+        if (value.startsWith("/uploads/")) return `${API_ORIGIN}${value}`;
+        return "";
     };
 
 
@@ -1185,20 +1196,7 @@ function Students({ onStudentsChange }) {
                                             title="View student details"
                                         >
 
-                                            {student.profile_image ? (
-
-                                                <img
-                                                    src={getImageUrl(student.profile_image)}
-                                                    alt={student.name}
-                                                />
-
-                                            ) : (
-
-                                                <div className="student-avatar">
-                                                    {student.name?.charAt(0).toUpperCase()}
-                                                </div>
-
-                                            )}
+                                            <ProfileImage src={getImageUrl(student.profile_image)} alt={student.name} fallback={<div className="student-avatar">{student.name?.charAt(0).toUpperCase() || "?"}</div>} />
 
                                             <span>{student.name}</span>
 
@@ -1358,18 +1356,7 @@ function Students({ onStudentsChange }) {
 
                                 <div className="student-profile-preview">
 
-                                    {profilePreview ? (
-
-                                        <img
-                                            src={profilePreview}
-                                            alt="Student preview"
-                                        />
-
-                                    ) : (
-
-                                        <UserRound size={45} />
-
-                                    )}
+                                    <ProfileImage src={profilePreview} alt={"Student preview"} fallback={<UserRound size={45} />} />
 
                                 </div>
 
@@ -1781,18 +1768,7 @@ function Students({ onStudentsChange }) {
 
                             <div className="student-details-photo">
 
-                                {selectedStudent.profile_image ? (
-
-                                    <img
-                                        src={getImageUrl(selectedStudent.profile_image)}
-                                        alt={selectedStudent.name}
-                                    />
-
-                                ) : (
-
-                                    <UserRound size={65} />
-
-                                )}
+                                <ProfileImage src={getImageUrl(selectedStudent.profile_image)} alt={selectedStudent.name} fallback={<UserRound size={65} />} />
 
                             </div>
 

@@ -12,13 +12,38 @@ import {
     BookMarked
 } from "lucide-react";
 
-import API from "../../services/api";
+import API, { API_ORIGIN } from "../../services/api";
 
 import "./MyStudents.css";
 
 
 const STUDENTS_ENDPOINT = "/students/teacher/my";
 
+
+// Resolve private signed URLs and legacy backend paths.
+function getImageUrl(path) {
+    if (typeof path !== "string") return null;
+    if (/^https?:\/\//i.test(path)) return path;
+    if (path.startsWith("/uploads/")) return `${API_ORIGIN.replace(/\/+$/, "")}${path}`;
+    return null;
+}
+
+function StudentAvatar({ path, name }) {
+    const src = getImageUrl(path);
+    const [failed, setFailed] = useState(false);
+
+    useEffect(() => { setFailed(false); }, [src]);
+
+    return (
+        <div className="my-student-avatar" style={{ overflow: "hidden" }}>
+            {src && !failed ? (
+                <img src={src} alt={name} referrerPolicy="no-referrer"
+                    onError={() => setFailed(true)}
+                    style={{ width: "100%", height: "100%", objectFit: "cover", borderRadius: "inherit" }} />
+            ) : (name.charAt(0).toUpperCase() || "?")}
+        </div>
+    );
+}
 
 // =====================================
 // GET STUDENT NAME
@@ -153,11 +178,12 @@ function MyStudents() {
     // FETCH TEACHER STUDENTS
     // =====================================
 
-    const fetchStudents = useCallback(async () => {
+    const fetchStudents = useCallback(async (background = false) => {
+        const silent = background === true;
 
-        setLoading(true);
+        if (!silent) setLoading(true);
 
-        setError("");
+        if (!silent) setError("");
 
         try {
 
@@ -186,6 +212,7 @@ function MyStudents() {
             }
 
             setStudents(studentList);
+            setError("");
 
         } catch (err) {
 
@@ -193,6 +220,8 @@ function MyStudents() {
                 "TEACHER STUDENTS ERROR:",
                 err
             );
+
+            if (silent) return;
 
             setStudents([]);
 
@@ -205,7 +234,7 @@ function MyStudents() {
 
         } finally {
 
-            setLoading(false);
+            if (!silent) setLoading(false);
 
         }
 
@@ -219,7 +248,16 @@ function MyStudents() {
     useEffect(() => {
 
         fetchStudents();
-
+        const refresh = () => fetchStudents(true);
+        const onVisible = () => {
+            if (document.visibilityState === "visible") refresh();
+        };
+        const timer = window.setInterval(refresh, 10 * 60 * 1000);
+        document.addEventListener("visibilitychange", onVisible);
+        return () => {
+            window.clearInterval(timer);
+            document.removeEventListener("visibilitychange", onVisible);
+        };
     }, [fetchStudents]);
 
 
@@ -399,7 +437,7 @@ function MyStudents() {
 
                 <button
                     className="my-students-refresh"
-                    onClick={fetchStudents}
+                    onClick={() => fetchStudents()}
                     disabled={loading}
                     type="button"
                 >
@@ -775,14 +813,7 @@ function MyStudents() {
 
                                                 <div className="my-student-name">
 
-                                                    <div className="my-student-avatar">
-
-                                                        {studentName
-                                                            .charAt(0)
-                                                            .toUpperCase()
-                                                        }
-
-                                                    </div>
+                                                    <StudentAvatar path={student.profile_image} name={studentName} />
 
                                                     <strong>
                                                         {studentName}
